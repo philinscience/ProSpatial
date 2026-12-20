@@ -10,7 +10,7 @@ import pandas as pd
 
 from prospatial.config import Config
 
-RESERVED = ["sample", "path", "he_image", "he_alignment"]
+RESERVED = ["sample", "path", "he_image", "he_alignment", "exclude_region"]
 _BUNDLE_MARKERS = ("experiment.xenium", "cell_feature_matrix.h5")
 
 
@@ -78,7 +78,7 @@ def load_samples(cfg: Config) -> pd.DataFrame:
         base = cfg.samples.parent
         if "path" not in df.columns:
             raise ValueError(f"{cfg.samples}: a `path` column is required")
-        for col in ("path", "he_image", "he_alignment"):
+        for col in ("path", "he_image", "he_alignment", "exclude_region"):
             if col in df.columns:
                 df[col] = [
                     None
@@ -92,7 +92,7 @@ def load_samples(cfg: Config) -> pd.DataFrame:
     else:
         df = discover(cfg.input, cfg.exclude)
 
-    for col in ("he_image", "he_alignment"):
+    for col in ("he_image", "he_alignment", "exclude_region"):
         if col not in df.columns:
             df[col] = None
 
@@ -129,7 +129,7 @@ def _validate(df: pd.DataFrame) -> None:
             continue
         if not is_xenium_bundle(row.path):
             problems.append(f"{row.sample}: {row.path} is not a Xenium output folder")
-        for col in ("he_image", "he_alignment"):
+        for col in ("he_image", "he_alignment", "exclude_region"):
             value = getattr(row, col)
             if value is not None and not pd.isna(value) and not Path(value).exists():
                 problems.append(f"{row.sample}: {col} not found: {value}")

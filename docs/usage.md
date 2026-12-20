@@ -38,6 +38,7 @@ Edit `my_project/samples.csv`. It has one row per sample; add any columns you li
 | `path` | The Xenium output folder. The only required column. |
 | `sample` | A unique name. Taken from the folder name if left out. |
 | `he_image`, `he_alignment` | Optional [H&E image](he.md) and its alignment file. |
+| `exclude_region` | Optional GeoJSON file with polygons in Xenium coordinates (microns), for example tissue that belongs to another sample. Cells whose centroid lies inside are removed at segmentation, whatever the method; `cells.h5ad` records how many (`uns["prospatial"]["excluded_region"]`). The SpatialData zarr keeps every outline. |
 | anything else | Metadata. Copied to every cell and shown in the report. |
 
 Metadata can also sit in a separate table with a `sample` column; name it under `metadata:` in the

@@ -415,6 +415,7 @@ def step_segment(config: ConfigOpt, sample: SampleOpt, method: MethodOpt):
         out_explorer=paths.explorer(sample, method) if cfg.outputs.explorer and method != "10x" else None,
         he_image=image,
         he_alignment=alignment,
+        exclude_region=row["exclude_region"] if isinstance(row["exclude_region"], str) else None,
     )
 
 

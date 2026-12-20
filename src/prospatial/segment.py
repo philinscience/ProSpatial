@@ -49,8 +49,13 @@ def segment_sample(
     out_explorer: str | Path | None = None,
     he_image: str | Path | None = None,
     he_alignment: str | Path | None = None,
+    exclude_region: str | Path | None = None,
 ) -> ad.AnnData:
-    """Write the standard cell table of one sample; optionally also a SpatialData zarr and Explorer files."""
+    """Write the standard cell table of one sample; optionally also a SpatialData zarr and Explorer files.
+
+    ``exclude_region``: GeoJSON file of polygons in Xenium coordinates (microns). Cells whose centroid
+    lies inside are removed from the cell table (the SpatialData zarr keeps every outline).
+    """
     xenium_dir = Path(xenium_dir)
     if method == "10x":
         adata = io.read_10x_table(xenium_dir, sample)
@@ -61,9 +66,28 @@ def segment_sample(
     else:
         adata = _resegment(cfg, sample, xenium_dir, method, out_zarr, out_explorer, he_image, he_alignment)
     adata.uns["prospatial"]["xenium_dir"] = str(xenium_dir)
+    if exclude_region is not None:
+        adata = exclude_cells(adata, exclude_region)
     io.write_h5ad(adata, out_h5ad)
     log.info("%s [%s]: %d cells x %d genes -> %s", sample, method, adata.n_obs, adata.n_vars, out_h5ad)
     return adata
+
+
+def exclude_cells(adata: ad.AnnData, region_file: str | Path) -> ad.AnnData:
+    """Remove the cells whose centroid lies inside the polygons of ``region_file`` (GeoJSON, microns)."""
+    import geopandas as gpd
+    import shapely
+
+    region = gpd.read_file(region_file).geometry.union_all()
+    xy = np.asarray(adata.obsm["spatial"], dtype=float)
+    inside = shapely.contains_xy(region, xy[:, 0], xy[:, 1])
+    kept = adata[~inside].copy()
+    kept.uns["prospatial"]["excluded_region"] = {
+        "file": str(region_file),
+        "n_cells_removed": int(inside.sum()),
+    }
+    log.info("%s: %d cells inside the excluded region removed", region_file, int(inside.sum()))
+    return kept
 
 
 def _resegment(cfg, sample, xenium_dir, method, out_zarr, out_explorer, he_image, he_alignment):

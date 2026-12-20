@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Sample sheet column `exclude_region`: a GeoJSON polygon in microns; cells whose centroid lies
+  inside are removed at segmentation (for tissue of another sample on the same slide, folds, debris).
+
 ## 0.1.0
 
 First release. ProSpatial replaces the collection of snakefiles and scripts in the earlier `Xenium_TB`

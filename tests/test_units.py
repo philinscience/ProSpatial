@@ -121,6 +121,25 @@ def test_read_10x_table(bundle):
     assert (adata.layers["counts"] != adata.X).nnz == 0
 
 
+def test_exclude_cells_inside_region(bundle, tmp_path):
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    from prospatial.segment import exclude_cells
+
+    adata = io.read_10x_table(bundle, "S1")
+    x, y = adata.obsm["spatial"][:, 0], adata.obsm["spatial"][:, 1]
+    cut = float(np.median(x))
+    region = tmp_path / "region.geojson"
+    gpd.GeoDataFrame(geometry=[box(x.min() - 1, y.min() - 1, cut, y.max() + 1)]).to_file(
+        region, driver="GeoJSON"
+    )
+    kept = exclude_cells(adata, region)
+    assert (kept.obsm["spatial"][:, 0] >= cut).all()
+    assert kept.n_obs + kept.uns["prospatial"]["excluded_region"]["n_cells_removed"] == adata.n_obs
+    assert 0 < kept.n_obs < adata.n_obs
+
+
 def test_classify_features_by_name():
     names = [
         "ACTB",
