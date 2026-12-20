@@ -26,7 +26,7 @@ prospatial tools install       # only needed for proseg and Baysor
 prospatial doctor              # shows CPU, memory, GPU and what is installed
 ```
 
-Linux and macOS, Python 3.11 or 3.12. A GPU is used automatically when there is one; none is required.
+Linux and macOS, Python 3.12. A GPU is used automatically when there is one; none is required.
 Details: [docs/install.md](docs/install.md).
 
 ## Try it on public data

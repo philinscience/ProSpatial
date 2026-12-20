@@ -1,6 +1,6 @@
 # Install
 
-ProSpatial runs on Linux and macOS, with or without a GPU. It needs Python 3.11 or 3.12.
+ProSpatial runs on Linux and macOS, with or without a GPU. It needs Python 3.12.
 
 ## 1. The package
 
