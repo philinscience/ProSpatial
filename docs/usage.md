@@ -66,8 +66,32 @@ large cells collect more transcripts, and cell size differs between cell types, 
 total count per cell can remove real differences. Set `analysis.normalization: total` for the
 classical total-count normalisation.
 
+## Embedding: PCA, scVI or cellpin
+
+Clusters and UMAP are computed on an embedding of the cells. There are three choices:
+
+| Setting | Embedding | Batch correction across samples |
+|---|---|---|
+| default | PCA of the normalised counts | none |
+| `analysis.embedding: scvi` | scVI latent space | yes, for `analysis.scvi.batch_key` (default `sample`) |
+| `cellpin.enabled: true` | [cellpin](cellpin.md) embedding | through the shared reference |
+
+```yaml
+analysis:
+  embedding: scvi
+  scvi:
+    batch_key: sample        # or a metadata column, for example slide or patient
+```
+
+scVI needs an extra install: `uv pip install -e ".[scvi]"`. It trains on the raw counts of the cells
+that passed QC; a GPU makes it much faster. The latent space is stored in `obsm["X_scVI"]`. If both
+scVI and cellpin are switched on, scVI is used for clustering and cellpin still adds its labels and
+imputed expression.
+
+Correcting for `sample` also removes real differences between samples when each sample is its own
+condition. Choose the batch column with that in mind.
+
 ## Limits to keep in mind
 
-- Without cellpin there is no batch correction across samples. The embedding is a PCA of the measured
-  genes.
+- With the default PCA there is no batch correction across samples.
 - QC and warning thresholds are starting values. Tune them to your tissue and panel.

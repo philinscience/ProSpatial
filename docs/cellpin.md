@@ -9,7 +9,7 @@ cellpin:
   reference: /data/reference/pancreas_atlas.h5ad
   counts_layer: counts      # null if .X holds raw counts
   batch_key: donor          # recommended for atlases
-  label_key: cell_type      # optional: transfer these labels
+  label_key: auto           # the column with cell types; auto finds cell_type, annotation, ...
 ```
 
 Install the extra first: `uv pip install -e ".[cellpin]"`. A GPU is strongly recommended.
@@ -28,6 +28,26 @@ The merged analysis table keeps the measured panel only. The imputed layers stay
 files, where `var["is_measured"]` marks panel genes and the measured counts remain in `layers["counts"]`.
 
 Set `cellpin.impute: false` for the embedding and labels only. That is much faster.
+
+## Cell types from an annotated reference
+
+If the reference carries cell-type labels, every spatial cell gets one. With `label_key: auto` (the
+default) the column is found by its name: `cell_type`, `celltype`, `annotation`, `cell_ontology_class`
+and similar. Name the column yourself if it is called something else, or set `label_key: null` to
+switch labels off. The log of the training step says which column was used.
+
+You then get:
+
+| Output | Content |
+|---|---|
+| `obs["cellpin_annotation"]` in `clustered.h5ad` | The cell type of every cell. `Unknown` when the certainty is below `cellpin.conf_threshold` (default 0.5). |
+| `obs["cellpin_annotation_certainty"]` | How certain the label is, from 0 to 1. |
+| `analysis/<method>/cell_types.csv` | One row per cell type: cells, share, median certainty, median transcripts, genes and area, top markers, and cells per sample. |
+| `analysis/<method>/cell_type_markers.csv` | Marker genes per cell type, computed on the measured counts. |
+| Report, section "Cell types" | The table, a marker dot plot per cell type, a UMAP and tissue maps coloured by cell type, and cell types per cluster. |
+
+Use the table as a check. A cell type whose top markers do not fit its name, whose cells have few
+transcripts, or whose certainty is low is probably not labelled correctly.
 
 ## Reference requirements
 

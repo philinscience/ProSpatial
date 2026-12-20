@@ -1,7 +1,7 @@
 """Step 1: produce the standard cell table for one sample and one segmentation method.
 
-``10x`` reads the segmentation shipped with the Xenium output. ``cellpose``, ``proseg`` and ``baysor``
-re-segment through the sopa Python API. Whatever the method, counting transcripts per cell is done the
+``10x`` reads the segmentation shipped with the Xenium output. ``cellpose_dapi``, ``cellpose``, ``proseg``
+and ``baysor`` re-segment through the sopa Python API. Whatever the method, counting transcripts per cell is done the
 same way (:func:`aggregate`), so the methods can be compared like for like.
 
 The three building blocks are also used by :mod:`prospatial.compare`:
@@ -28,9 +28,11 @@ from prospatial.config import Config, SegmentationConfig
 
 log = logging.getLogger(__name__)
 
+DAPI = "DAPI"  # name of the nuclear stain in Xenium morphology images
 # Name of the boundaries each method adds to the SpatialData object.
 SHAPES_KEYS = {
     "10x": "cell_boundaries",
+    "cellpose_dapi": "cellpose_dapi_boundaries",
     "cellpose": "cellpose_boundaries",
     "proseg": "proseg_boundaries",
     "baysor": "baysor_boundaries",
@@ -101,12 +103,12 @@ def run_method(sdata, method: str, cfg: Config) -> str:
     if method == "10x":
         if shapes_key not in sdata.shapes:
             raise ValueError("the 10x boundaries were not loaded: read_sdata(..., with_10x_boundaries=True)")
-    elif method == "cellpose":
+    elif method in ("cellpose_dapi", "cellpose"):
         c = seg.cellpose
         sopa.make_image_patches(sdata, patch_width=c.patch_width_pixel, patch_overlap=c.patch_overlap_pixel)
         sopa.segmentation.cellpose(
             sdata,
-            channels=c.channels,
+            channels=[DAPI] if method == "cellpose_dapi" else c.channels,
             diameter=c.diameter,
             flow_threshold=c.flow_threshold,
             cellprob_threshold=c.cellprob_threshold,

@@ -29,6 +29,22 @@ def best_device() -> str:
     return "cpu"
 
 
+def torch_device(setting: str = "auto") -> str:
+    """Device for model training (cellpin, scVI): ``"cuda"``, ``"mps"`` or ``"cpu"``.
+
+    ``"auto"`` picks an NVIDIA GPU when there is one and the CPU otherwise. Apple GPUs are only used
+    when asked for by name: neither model is tested on them.
+    """
+    if setting != "auto":
+        return setting
+    return "cuda" if best_device() == "cuda" else "cpu"
+
+
+def lightning_accelerator(device: str) -> str:
+    """The name PyTorch Lightning uses for a torch device."""
+    return "gpu" if device == "cuda" else device
+
+
 def use_gpu(setting: GpuSetting = "auto") -> bool:
     """Resolve a ``gpu`` config value. ``"auto"`` uses a GPU when one is present."""
     if setting == "auto":

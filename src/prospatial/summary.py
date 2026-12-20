@@ -90,6 +90,10 @@ def guide_text(cfg: Config, samples: pd.DataFrame, paths: Paths) -> str:
         lines += [
             "| `samples/<sample>/<method>/cellpin.h5ad` | cellpin embedding, labels and (if enabled) imputed "
             "expression for the QC-passing cells. |",
+            "| `analysis/<method>/cell_types.csv` | If the reference has cell-type labels: one row per cell "
+            "type with cell numbers, certainty, QC medians and top markers. The label of every cell is in "
+            "`obs['cellpin_annotation']` of `clustered.h5ad`. |",
+            "| `analysis/<method>/cell_type_markers.csv` | Marker genes of every cell type, from the measured counts. |",
             "| `cellpin/` | The trained model and the prepared reference. |",
         ]
     if cfg.outputs.spatialdata:

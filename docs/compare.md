@@ -32,7 +32,8 @@ can do well in one tissue and poorly in another.
 prospatial compare --input ... --output comparison --methods 10x,proseg
 ```
 
-The default is all four: `10x,cellpose,proseg,baysor`. A method that cannot run (for example because
+The default is `10x,cellpose_dapi,proseg,baysor`. Add `cellpose` to also run Cellpose on the stains
+set in `segmentation.cellpose.channels` (pass them with `--config`). A method that cannot run (for example because
 its program is not installed) is listed in the report with the reason, and the others still run.
 
 To compare your own settings, put them in a config file and pass `--config config.yaml`. Only the

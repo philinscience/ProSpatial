@@ -21,8 +21,8 @@ one small square of the tissue. The [tutorial](tutorial.md) walks through both.
 
 ## What it does
 
-- **Segmentation:** uses the cells shipped by the instrument, or re-segments with Cellpose, proseg or
-  Baysor. [Compare them](compare.md) on a small square before committing hours to a whole slide.
+- **Segmentation:** uses the cells shipped by the instrument, or re-segments with Cellpose (on DAPI,
+  or on stains you choose), proseg or Baysor. [Compare them](compare.md) on a small square before committing hours to a whole slide.
 - **Quality control:** marks cells that fail, with the reason. Nothing is deleted.
 - **Clustering:** normalisation, UMAP, clusters at several resolutions, marker genes.
 - **Report:** one HTML file per run. A [README in the results folder](outputs.md) explains every file.

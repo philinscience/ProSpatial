@@ -12,9 +12,27 @@ from prospatial.report.plots import GRID, INK2, SEQ, SERIES
 from prospatial.roi import Roi
 
 # One fixed colour per method, wherever it appears.
-METHOD_ORDER = ["10x", "cellpose", "proseg", "baysor"]
-METHOD_COLORS = dict(zip(METHOD_ORDER, SERIES, strict=False))
-METHOD_LABELS = {"10x": "10x (shipped)", "cellpose": "Cellpose", "proseg": "Proseg", "baysor": "Baysor"}
+METHOD_COLORS = {
+    "10x": SERIES[0],
+    "cellpose_dapi": SERIES[1],
+    "proseg": SERIES[2],
+    "baysor": SERIES[3],
+    "cellpose": SERIES[4],
+}
+METHOD_LABELS = {
+    "10x": "10x (shipped)",
+    "cellpose_dapi": "Cellpose DAPI",
+    "cellpose": "Cellpose (your stains)",
+    "proseg": "Proseg",
+    "baysor": "Baysor",
+}
+SHORT_LABELS = {
+    "10x": "10x",
+    "cellpose_dapi": "Cellpose DAPI",
+    "cellpose": "Cellpose",
+    "proseg": "Proseg",
+    "baysor": "Baysor",
+}
 
 
 def _rings(outlines_in_view) -> list[np.ndarray]:
@@ -86,7 +104,7 @@ def metric_bars(metrics: pd.DataFrame, columns: dict[str, str]):
         for x, value in zip(positions, values, strict=True):
             label = "n/a" if not np.isfinite(value) else f"{value:,.0f}" if value >= 100 else f"{value:.3g}"
             ax.text(x, (value if np.isfinite(value) else 0) + 0.02 * top, label, ha="center", va="bottom")
-        ax.set_xticks(positions, [METHOD_LABELS[m].split(" ")[0] for m in methods], rotation=30, ha="right")
+        ax.set_xticks(positions, [SHORT_LABELS[m] for m in methods], rotation=30, ha="right")
         ax.set_ylim(0, 1.18 * top if top > 0 else 1)
         ax.set_title(title)
         ax.grid(axis="y", color=GRID, zorder=0)
@@ -164,7 +182,7 @@ def agreement_heatmap(agreement: pd.DataFrame):
                 va="center",
                 color="white" if values[i, j] > 55 else "#191919",
             )
-    labels = [METHOD_LABELS[m].split(" ")[0] for m in agreement.index]
+    labels = [SHORT_LABELS[m] for m in agreement.index]
     ax.set_xticks(range(n), labels)
     ax.set_yticks(range(n), labels)
     ax.set_xlabel("... with a matching cell in", color=INK2)

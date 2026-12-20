@@ -12,7 +12,7 @@ samples: samples.csv            # sample sheet: sample, path, [he_image], [he_al
 output_dir: results
 
 segmentation:
-  methods: ["10x"]              # any of: 10x (segmentation shipped with the run), cellpose, proseg, baysor
+  methods: ["10x"]              # any of: 10x (shipped with the run), cellpose_dapi, cellpose, proseg, baysor
   qv_threshold: 20              # transcripts below this Q-score are not assigned to cells (re-segmentation)
   min_transcripts: 10           # cells below this are dropped at aggregation (re-segmentation)
   cellpose:
@@ -57,6 +57,14 @@ qc:
 analysis:
   normalization: area           # area (counts per 1000 µm²) or total (library size)
   target_sum: 1000
+  embedding: pca                # pca (no batch correction) or scvi (needs: pip install "prospatial[scvi]")
+  scvi:                         # only used with embedding: scvi
+    batch_key: sample           # column whose effect is removed: sample, or a metadata column; null = none
+    n_latent: 30
+    n_layers: 2
+    gene_likelihood: nb         # nb, zinb or poisson
+    max_epochs: null            # null = chosen by scvi-tools from the number of cells
+    accelerator: auto           # auto = NVIDIA GPU when present, else CPU; or cpu / cuda / mps
   n_pcs: 30
   n_neighbors: 15
   resolutions: [0.2, 0.5, 1.0]
@@ -71,7 +79,7 @@ cellpin:
   counts_layer: counts          # layer with raw integer counts; null if .X holds them
   gene_symbols: null            # reference var column to use as gene names (e.g. feature_name)
   batch_key: null               # reference obs column: study / donor / sample
-  label_key: null               # reference obs column to transfer; null = no label transfer
+  label_key: auto               # reference obs column with cell types; auto = find it by name, null = no labels
   n_hvg: 2000                   # reference genes kept in addition to the panel
   max_reference_cells: null     # subsample very large references
   batch_size: null              # default: 512 above 30k reference cells, else 256

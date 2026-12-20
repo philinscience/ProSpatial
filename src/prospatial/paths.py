@@ -80,5 +80,11 @@ class Paths:
     def markers(self, method: str) -> Path:
         return self.root / "analysis" / method / "markers.csv"
 
+    def cell_types(self, method: str) -> Path:
+        return self.root / "analysis" / method / "cell_types.csv"
+
+    def cell_type_markers(self, method: str) -> Path:
+        return self.root / "analysis" / method / "cell_type_markers.csv"
+
     def report(self, method: str) -> Path:
         return self.root / f"report_{method}.html"

@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from prospatial.device import GpuSetting
 
-SegmentationMethod = Literal["10x", "cellpose", "proseg", "baysor"]
+SegmentationMethod = Literal["10x", "cellpose_dapi", "cellpose", "proseg", "baysor"]
 SEGMENTATION_METHODS: tuple[str, ...] = get_args(SegmentationMethod)
 
 
@@ -23,6 +23,9 @@ class _Model(BaseModel):
 
 
 class CellposeConfig(_Model):
+    """Settings shared by ``cellpose_dapi`` (always DAPI only) and ``cellpose`` (the channels below)."""
+
+    # Stains for the `cellpose` method: one channel, or [cytoplasm or boundary stain, nuclear stain].
     channels: list[str] = ["DAPI"]
     diameter: int = 30
     flow_threshold: float = 2.0
@@ -105,11 +108,32 @@ class QCConfig(_Model):
     warn: QCWarnConfig = QCWarnConfig()
 
 
+Accelerator = Literal["auto", "cpu", "cuda", "mps"]
+
+
+class ScviConfig(_Model):
+    """Settings for ``analysis.embedding: scvi`` (needs the ``scvi`` extra)."""
+
+    # obs column whose effect is removed: "sample", or a metadata column such as a slide or patient.
+    # null trains without batch correction.
+    batch_key: str | None = "sample"
+    n_latent: int = Field(30, ge=2)
+    n_layers: int = Field(2, ge=1)
+    gene_likelihood: Literal["nb", "zinb", "poisson"] = "nb"
+    max_epochs: int | None = None  # null = chosen by scvi-tools from the number of cells
+    accelerator: Accelerator = "auto"
+
+
 class AnalysisConfig(_Model):
     # "area" divides counts by cell area (robust to cell-size differences in imaging data),
     # "total" is classical library-size normalisation.
     normalization: Literal["area", "total"] = "area"
     target_sum: float = 1000
+    # What clustering and UMAP are computed on. "pca": PCA of the normalised counts, no batch
+    # correction. "scvi": scVI latent space, corrected for `scvi.batch_key`. When cellpin is on,
+    # its embedding is used unless this is set to "scvi".
+    embedding: Literal["pca", "scvi"] = "pca"
+    scvi: ScviConfig = ScviConfig()
     n_pcs: int = Field(30, ge=2)
     n_neighbors: int = Field(15, ge=2)
     resolutions: list[float] = [0.2, 0.5, 1.0]
@@ -126,7 +150,9 @@ class CellpinConfig(_Model):
     counts_layer: str | None = "counts"  # None = reference .X holds raw counts
     gene_symbols: str | None = None  # reference var column to use as gene names
     batch_key: str | None = None
-    label_key: str | None = None
+    # Reference obs column with cell-type labels. "auto" finds a column with a usual name
+    # (cell_type, annotation, ...); null switches label transfer off.
+    label_key: str | None = "auto"
     n_hvg: int = Field(2000, ge=0)
     max_reference_cells: int | None = None
     batch_size: int | None = None  # default: 512 above 30k reference cells, else 256
@@ -135,7 +161,7 @@ class CellpinConfig(_Model):
     impute: bool = True  # False = embedding (and labels) only, much faster
     return_var: bool = False
     conf_threshold: float = Field(0.5, ge=0, le=1)
-    accelerator: Literal["auto", "cpu", "cuda", "mps"] = "auto"
+    accelerator: Accelerator = "auto"
     seed: int = 0
     model_config_overrides: dict[str, Any] = {}
 

@@ -14,7 +14,7 @@ import yaml
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from prospatial import __version__, io, tools
-from prospatial.analysis import cluster_key
+from prospatial.analysis import ANNOTATION, cluster_key
 from prospatial.config import Config
 from prospatial.report import plots
 from prospatial.samples import metadata_columns
@@ -37,6 +37,45 @@ def versions() -> dict:
         if found:
             out[name] = found
     return out
+
+
+def _embedding_text(uns: dict) -> str:
+    """One phrase for the report: what the UMAP and clusters were computed on."""
+    if uns["use_rep"] == "X_scVI":
+        batch = uns.get("batch_key")
+        return f"scVI latent space, corrected for '{batch}'" if batch else "scVI latent space (no batch key)"
+    if uns["use_rep"] == "X_cellpin":
+        return "cellpin embedding"
+    return "PCA of the measured panel (no batch correction)"
+
+
+def _cell_types_context(adata, summary: pd.DataFrame, markers: pd.DataFrame) -> dict:
+    """Table and marker dot plot for the cell types cellpin transferred from the reference."""
+    header = [
+        "Cell type",
+        "Cells",
+        "Share",
+        "Median certainty",
+        "Median transcripts",
+        "Median genes",
+        "Median area (µm²)",
+        "Top markers in the measured counts",
+    ]
+    rows = [
+        [
+            str(r["cell_type"]),
+            fmt(r["cells"]),
+            fmt(r["percent_of_cells"] / 100, 1, pct=True),
+            fmt(r["median_certainty"], 2),
+            fmt(r["median_transcripts"]),
+            fmt(r["median_genes"]),
+            fmt(r["median_area_um2"], 1),
+            "" if pd.isna(r["top_markers"]) else str(r["top_markers"]),
+        ]
+        for r in summary.to_dict("records")
+    ]
+    dotplot = plots.marker_dotplot(adata, markers.rename(columns={"cell_type": "cluster"}), ANNOTATION)
+    return {"header": header, "rows": rows, "dotplot": dotplot}
 
 
 def fmt(value, digits=0, pct=False) -> str:
@@ -98,6 +137,8 @@ def build_report(
     cellpin_train_json: str | Path | None = None,
     cellpin_jsons: list[str | Path] | None = None,
     other_method_jsons: dict[str, list[str | Path]] | None = None,
+    cell_types_csv: str | Path | None = None,
+    cell_type_markers_csv: str | Path | None = None,
 ) -> Path:
     adata = ad.read_h5ad(analysis_h5ad)
     markers = pd.read_csv(markers_csv)
@@ -109,7 +150,7 @@ def build_report(
     multi = len(metrics) > 1
     obs = adata.obs
     umap = adata.obsm["X_umap"]
-    has_labels = "cellpin_annotation" in obs.columns
+    has_labels = ANNOTATION in obs.columns
 
     n_cells = sum(m["n_cells"] for m in metrics)
     n_pass = sum(m["n_cells_pass"] for m in metrics)
@@ -187,14 +228,12 @@ def build_report(
         ):
             clustering.append(plots.scatter_categorical(umap, obs[col], f"Metadata: {col}"))
     if has_labels:
-        clustering.append(plots.scatter_categorical(umap, obs["cellpin_annotation"], "cellpin labels"))
+        clustering.append(plots.scatter_categorical(umap, obs[ANNOTATION], "Cell types (cellpin)"))
     composition = []
     if multi:
         composition.append(plots.composition_heatmap(obs, ckey, "sample", "Cluster composition per sample"))
     if has_labels:
-        composition.append(
-            plots.composition_heatmap(obs, "cellpin_annotation", ckey, "cellpin labels per cluster")
-        )
+        composition.append(plots.composition_heatmap(obs, ANNOTATION, ckey, "Cell types per cluster"))
     dotplot = plots.marker_dotplot(adata, markers[markers["resolution"] == res], ckey)
     marker_rows = (
         markers[markers["resolution"] == res]
@@ -203,6 +242,12 @@ def build_report(
     )
     order = {c: i for i, c in enumerate(plots.natural(marker_rows.index))}
     marker_rows = [[str(k), v] for k, v in sorted(marker_rows.items(), key=lambda kv: order[str(kv[0])])]
+
+    cell_types = None
+    if has_labels and cell_types_csv is not None and Path(cell_types_csv).exists():
+        cell_types = _cell_types_context(
+            adata, pd.read_csv(cell_types_csv), pd.read_csv(cell_type_markers_csv)
+        )
 
     cellpin_ctx = None
     if cellpin_train_json is not None:
@@ -263,8 +308,8 @@ def build_report(
             maps.append(
                 plots.scatter_categorical(
                     adata.obsm["spatial"][mask],
-                    obs.loc[mask, "cellpin_annotation"],
-                    f"{s}: cellpin labels",
+                    obs.loc[mask, ANNOTATION],
+                    f"{s}: cell types (cellpin)",
                     equal=True,
                 )
             )
@@ -341,11 +386,10 @@ def build_report(
         dotplot=dotplot,
         marker_rows=marker_rows,
         resolution=res,
-        embedding="cellpin embedding"
-        if uns["use_rep"] == "X_cellpin"
-        else "PCA of the measured panel (no batch correction)",
+        embedding=_embedding_text(uns),
         normalization=uns.get("normalization", cfg.analysis.normalization),
         cellpin=cellpin_ctx,
+        cell_types=cell_types,
         samples=sample_sections,
         methods_table=methods_table,
         config_yaml=yaml.safe_dump(cfg.model_dump(mode="json"), sort_keys=False),

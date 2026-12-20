@@ -40,6 +40,9 @@ dependencies = [
 [project.optional-dependencies]
 # Optional reference-based embedding, denoising and label transfer.
 cellpin = ["cellpin>=0.4.0", "torch>=2.9.1"]
+# Optional scVI embedding with batch correction. pyro, which scvi-tools needs, does not yet work
+# with torch 2.16.
+scvi = ["scvi-tools>=1.2", "torch<2.16"]
 dev = ["pytest>=8", "pytest-cov", "ruff>=0.8", "pre-commit"]
 docs = ["mkdocs-material>=9.5"]
 
@@ -63,4 +66,5 @@ addopts = "-ra"
 markers = [
   "slow: end-to-end tests that run the whole workflow",
   "cellpin: tests that train a small cellpin model (needs the cellpin extra)",
+  "scvi: tests that train a small scVI model (needs the scvi extra)",
 ]

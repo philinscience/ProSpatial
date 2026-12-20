@@ -65,6 +65,18 @@
   </details>
   {% endif %}
 
+  {% if cell_types %}
+  <h2>Cell types</h2>
+  <div class="card wrap">
+    <table><thead><tr>{% for h in cell_types.header %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in cell_types.rows %}<tr>{% for cell in row %}<td class="{{ 'wrapcell' if loop.last else ('num' if not loop.first) }}">{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+    <p class="note">Labels are transferred from the reference by cellpin. Certainty runs from 0 to 1; cells below the limit
+    (<code>cellpin.conf_threshold</code>) are called Unknown. A cell type whose top markers do not fit, or whose cells
+    are unusually small or poor in transcripts, deserves a second look. The same table is in <code>cell_types.csv</code>.</p>
+  </div>
+  {% if cell_types.dotplot %}<div class="card"><img src="data:image/png;base64,{{ cell_types.dotplot }}" alt="marker dot plot per cell type"></div>{% endif %}
+  {% endif %}
+
   {% if cellpin %}
   <h2>cellpin</h2>
   <div class="card">

@@ -32,7 +32,7 @@ wildcard_constraints:
 
 
 def uses_gpu(method):
-    return int(method == "cellpose" and device.use_gpu(cfg.segmentation.cellpose.gpu))
+    return int(method.startswith("cellpose") and device.use_gpu(cfg.segmentation.cellpose.gpu))
 
 
 rule all:
@@ -135,6 +135,8 @@ rule analyze:
     log:
         P.log("analyze", "{method}"),
     threads: 8
+    resources:
+        gpu=int(cfg.analysis.embedding == "scvi"),
     shell:
         "{STEP} analyze -c {CONFIG_FILE:q} --method {wildcards.method} > {log:q} 2>&1"
 

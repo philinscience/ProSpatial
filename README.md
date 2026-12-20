@@ -8,12 +8,14 @@ Xenium folder ─► segment ─► QC ─► [cellpin] ─► cluster ─► re
                    H&E link (optional) ──────────────────────┘
 ```
 
-- **Segmentation:** the cells shipped by the instrument, or Cellpose 4, proseg or Baysor.
+- **Segmentation:** the cells shipped by the instrument, Cellpose 4 on DAPI or on your own choice of
+  stains, proseg or Baysor.
 - **Head-to-head comparison** of the segmentation methods on one small square of your tissue.
 - **Quality control** that marks cells instead of deleting them.
 - **Clustering, markers and one HTML report** per run.
-- **Optional:** linked H&E images, and [cellpin](https://github.com/Saur-Lab/cellpin) for a
-  reference-based embedding, denoised expression and cell-type labels. cellpin is off by default.
+- **Optional:** linked H&E images, an scVI embedding with batch correction, and
+  [cellpin](https://github.com/Saur-Lab/cellpin) for a reference-based embedding, denoised expression
+  and cell types from an annotated reference (with a per-cell-type QC table). Both are off by default.
 
 ## Install
 
@@ -44,7 +46,7 @@ Open `results/report_10x.html`. `results/README.md` explains every other file.
 prospatial compare --input data/Xenium_V1_human_Lung_2fov --output comparison
 ```
 
-This cuts a 400 µm square out of the sample, runs all four methods on it and writes
+This cuts a 400 µm square out of the sample, runs 10x, Cellpose DAPI, proseg and Baysor on it and writes
 `comparison/comparison.html`: outlines side by side on the nuclear stain, a close-up, and a metrics
 table. On a CPU it takes about five minutes.
 
@@ -80,7 +82,7 @@ set up for Read the Docs.
 ## Development
 
 ```bash
-uv pip install -e ".[dev,cellpin]"
+uv pip install -e ".[dev,cellpin]"     # add scvi to also run the scVI test
 pytest -m "not slow"        # unit tests, seconds
 pytest                      # plus end-to-end runs on synthetic data, about two minutes
 ruff check . && ruff format --check .
@@ -91,7 +93,8 @@ data.
 
 ## Limits
 
-- Without cellpin there is no batch correction across samples.
+- With the default PCA embedding there is no batch correction across samples; switch on scVI or cellpin
+  for that.
 - Expression imputed by cellpin and transferred labels are model output. Check them against the
   measured counts.
 - The segmentation comparison has no ground truth. It shows how the methods differ, not which is right.

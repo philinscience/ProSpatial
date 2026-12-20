@@ -33,11 +33,15 @@ conda env create -f environment.yml
 conda activate prospatial
 ```
 
-## 3. cellpin (optional)
+## 3. cellpin and scVI (optional)
 
 ```bash
-uv pip install -e ".[cellpin]"
+uv pip install -e ".[cellpin]"     # reference-based embedding, cell types, imputed expression
+uv pip install -e ".[scvi]"        # scVI embedding with batch correction
 ```
+
+The `scvi` extra installs a PyTorch version below 2.16, because scvi-tools does not work with 2.16
+yet.
 
 ## Check the machine
 
@@ -63,10 +67,10 @@ baysor      0.8.3 at /home/user/.local/share/prospatial/tools/bin/baysor
 
 Nothing needs to be configured. ProSpatial asks PyTorch what the machine has and uses it:
 
-| Machine | Cellpose | cellpin |
+| Machine | Cellpose | cellpin and scVI |
 |---|---|---|
 | NVIDIA GPU | GPU | GPU |
-| Apple Silicon | GPU (MPS) | CPU, unless you set `cellpin.accelerator: mps` |
+| Apple Silicon | GPU (MPS) | CPU, unless you set their `accelerator: mps` |
 | No GPU | CPU | CPU |
 
 The default workflow (10x segmentation, QC, clustering, report), proseg and Baysor do not use a GPU.

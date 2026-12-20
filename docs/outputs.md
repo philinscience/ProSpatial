@@ -42,6 +42,8 @@ results/
 | `obs["*_counts"]` | Control probe and codeword counts per cell. These are not part of `X`. |
 | `obsm["spatial"]` | Position of the cell on the slide, in microns. |
 | `obsm["X_umap"]` | UMAP coordinates. |
+| `obsm["X_scVI"]`, `obsm["X_cellpin"]` | The scVI or cellpin embedding, when used. |
+| `obs["cellpin_annotation"]` | Cell type from an annotated cellpin reference, see [cellpin](cellpin.md). |
 
 ```python
 import anndata as ad

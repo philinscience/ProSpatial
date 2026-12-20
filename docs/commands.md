@@ -30,7 +30,7 @@ first step it affects: `prospatial run -c config.yaml --forcerun qc` repeats QC 
 
 | Option | Meaning |
 |---|---|
-| `--methods 10x,cellpose,proseg,baysor` | Which methods to run. Default: all four. |
+| `--methods 10x,cellpose_dapi,proseg,baysor` | Which methods to run. This is the default; `cellpose` (your own stains) can be added. |
 | `--size 400` | Side of the square in microns. |
 | `--center 1200,3400` | Centre of the square in microns. Default: a typical dense spot is chosen. |
 | `--config config.yaml` | Take the segmentation settings from a config file. |

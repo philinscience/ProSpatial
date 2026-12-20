@@ -84,7 +84,7 @@ def test_cellpin_with_reference(project):
         "enabled": True,
         "reference": str(reference),
         "counts_layer": "counts",
-        "label_key": "cell_type",
+        # label_key is left at "auto": the reference column "cell_type" must be found on its own.
         "batch_key": "donor",
         "n_hvg": 50,
         "pretrain_epochs": 20,
@@ -113,3 +113,40 @@ def test_cellpin_with_reference(project):
     assert "cellpin_annotation" in adata.obs
     html = (out / "report_10x.html").read_text()
     assert "<h2>cellpin</h2>" in html and "model estimates" in html
+
+    # An annotated reference ships the annotation: per-cell labels, a per-cell-type table and markers.
+    assert train["label_key"] == "cell_type"
+    cell_types = pd.read_csv(out / "analysis" / "10x" / "cell_types.csv")
+    assert cell_types["cells"].sum() == adata.n_obs
+    assert cell_types["percent_of_cells"].sum() == pytest.approx(100)
+    assert {
+        "median_certainty",
+        "median_transcripts",
+        "median_area_um2",
+        "top_markers",
+        "cells_S1",
+        "cells_S2",
+    } <= set(cell_types.columns)
+    known = cell_types[cell_types["cell_type"] != "Unknown"]
+    assert set(known["cell_type"]) <= set(ad.read_h5ad(reference, backed="r").obs["cell_type"].astype(str))
+    markers = pd.read_csv(out / "analysis" / "10x" / "cell_type_markers.csv")
+    assert set(markers["cell_type"]) <= set(cell_types["cell_type"])
+    assert "<h2>Cell types</h2>" in html
+    assert "cell_types.csv" in (out / "README.md").read_text()
+
+
+@pytest.mark.scvi
+@pytest.mark.skipif(importlib.util.find_spec("scvi") is None, reason="scvi extra not installed")
+def test_scvi_embedding_replaces_pca(project):
+    raw = dict(project["raw"])
+    raw["analysis"] = {**raw["analysis"], "embedding": "scvi", "scvi": {"max_epochs": 3, "n_latent": 5}}
+    with project["config"].open("w") as fh:
+        yaml.safe_dump(raw, fh)
+    prospatial("run", "-c", project["config"], "--cores", 2)
+    out = project["tmp"] / "results"
+    adata = ad.read_h5ad(out / "analysis" / "10x" / "clustered.h5ad")
+    assert adata.obsm["X_scVI"].shape == (adata.n_obs, 5)
+    assert adata.uns["prospatial"]["use_rep"] == "X_scVI"
+    assert adata.uns["prospatial"]["batch_key"] == "sample"
+    assert "X_pca" not in adata.obsm
+    assert "scVI latent space, corrected for" in (out / "report_10x.html").read_text()

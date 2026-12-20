@@ -2,13 +2,14 @@
 
 ```yaml
 segmentation:
-  methods: ["10x"]          # one or several of: 10x, cellpose, proseg, baysor
+  methods: ["10x"]          # one or several of: 10x, cellpose_dapi, cellpose, proseg, baysor
 ```
 
 | Method | What it uses | Needs | Speed on a whole slide |
 |---|---|---|---|
 | `10x` | The cells shipped in the Xenium output | nothing | seconds |
-| `cellpose` | The nuclear stain (Cellpose 4, model `cpsam`) | a GPU helps a lot | hours on a CPU |
+| `cellpose_dapi` | The DAPI nuclear stain only (Cellpose 4, model `cpsam`) | a GPU helps a lot | hours on a CPU |
+| `cellpose` | The stains you name in `segmentation.cellpose.channels` | a GPU helps a lot | hours on a CPU |
 | `proseg` | Transcript positions, starting from the 10x cells | `prospatial tools install` | tens of minutes |
 | `baysor` | Transcript positions, starting from the 10x cells | `prospatial tools install` | tens of minutes to hours |
 
@@ -20,7 +21,7 @@ Whatever the method, a transcript is counted for a cell when it lies inside the 
 Q-score is at least `segmentation.qv_threshold` (default 20). QC, clustering and the report are
 therefore the same for every method, and the numbers can be compared.
 
-One difference remains: Cellpose, proseg and Baysor drop cells with fewer than
+One difference remains: the Cellpose methods, proseg and Baysor drop cells with fewer than
 `segmentation.min_transcripts` (default 10) transcripts when counting, while the 10x table keeps every
 cell and lets QC mark them. Compare the number of cells that pass QC, not the number detected.
 
@@ -42,8 +43,11 @@ per sample.
 
 All settings are listed under [All settings](configuration.md). The ones changed most often:
 
-- `segmentation.cellpose.channels`: the stains Cellpose looks at. Default `["DAPI"]`. Xenium runs with
-  the multimodal cell segmentation kit have more channels.
+- `segmentation.cellpose.channels`: the stains the `cellpose` method looks at, for example
+  `["ATP1A1/CD45/E-Cadherin", "DAPI"]` (boundary stain, then nuclear stain) for runs with the multimodal
+  cell segmentation kit. Until you set it, it is DAPI only, the same as `cellpose_dapi`.
+  `cellpose_dapi` always uses DAPI only, so both can run side by side. All other Cellpose settings
+  apply to both.
 - `segmentation.cellpose.diameter`: expected cell diameter in pixels (one pixel is 0.2125 µm).
 - `segmentation.cellpose.pretrained_model`: Cellpose 4 uses the `cpsam` model. Earlier pipelines based
   on Cellpose 3 used `cyto3`, and results differ between the two.

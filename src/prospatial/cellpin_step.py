@@ -20,11 +20,27 @@ import scipy.sparse as sp
 
 from prospatial import analysis, io
 from prospatial.config import AnalysisConfig, CellpinConfig
+from prospatial.device import lightning_accelerator, torch_device
 
 log = logging.getLogger(__name__)
 
 LAYER = "counts"
 MIN_REFERENCE_CELLS = 20_000
+
+
+# Usual names of a cell-type column, most specific first (compared without case).
+LABEL_CANDIDATES = (
+    "cell_type",
+    "celltype",
+    "cell_types",
+    "cell_type_fine",
+    "annotation",
+    "cell_annotation",
+    "cell_ontology_class",
+    "cell_label",
+    "labels",
+    "label",
+)
 
 
 def _require_cellpin():
@@ -40,6 +56,19 @@ def _is_integer(matrix) -> bool:
     data = matrix.data if sp.issparse(matrix) else np.asarray(matrix)
     data = data.ravel()[:200_000]
     return bool(data.size == 0 or (np.all(data >= 0) and np.allclose(data, np.round(data))))
+
+
+def resolve_label_key(setting: str | None, columns: list[str]) -> str | None:
+    """The reference column holding cell-type labels: as configured, or found by its name for ``"auto"``."""
+    if setting != "auto":
+        return setting
+    by_lower_name = {c.lower(): c for c in reversed(columns)}
+    for candidate in LABEL_CANDIDATES:
+        if candidate in by_lower_name:
+            log.info("cellpin: using reference column '%s' as cell-type labels", by_lower_name[candidate])
+            return by_lower_name[candidate]
+    log.info("cellpin: the reference has no column named like a cell-type annotation; no labels transferred")
+    return None
 
 
 def prepare_reference(cfg: CellpinConfig, panel_genes: list[str]) -> tuple[ad.AnnData, dict]:
@@ -62,22 +91,23 @@ def prepare_reference(cfg: CellpinConfig, panel_genes: list[str]) -> tuple[ad.An
         )
     if not _is_integer(counts):
         raise ValueError("the cellpin reference must provide raw integer counts (check cellpin.counts_layer)")
-    for key, name in ((cfg.batch_key, "batch_key"), (cfg.label_key, "label_key")):
+    label_key = resolve_label_key(cfg.label_key, list(ref.obs.columns))
+    for key, name in ((cfg.batch_key, "batch_key"), (label_key, "label_key")):
         if key is not None and key not in ref.obs.columns:
             raise ValueError(f"cellpin.{name} '{key}' not found in the reference obs")
 
-    keep_obs = [k for k in (cfg.batch_key, cfg.label_key) if k is not None]
+    keep_obs = [k for k in (cfg.batch_key, label_key) if k is not None]
     ref = ad.AnnData(
         X=sp.csr_matrix(counts).astype(np.float32), obs=ref.obs[keep_obs].copy(), var=ref.var[[]].copy()
     )
-    if cfg.label_key is not None:
-        ref = ref[ref.obs[cfg.label_key].notna()].copy()
-        ref.obs[cfg.label_key] = ref.obs[cfg.label_key].astype(str)
-        sizes = ref.obs[cfg.label_key].value_counts()
+    if label_key is not None:
+        ref = ref[ref.obs[label_key].notna()].copy()
+        ref.obs[label_key] = ref.obs[label_key].astype(str)
+        sizes = ref.obs[label_key].value_counts()
         rare = sizes[sizes < 2].index
         if len(rare):
             log.warning("dropping reference labels with a single cell: %s", list(rare))
-            ref = ref[~ref.obs[cfg.label_key].isin(rare)].copy()
+            ref = ref[~ref.obs[label_key].isin(rare)].copy()
     if cfg.max_reference_cells is not None and ref.n_obs > cfg.max_reference_cells:
         sc.pp.subsample(ref, n_obs=cfg.max_reference_cells, random_state=cfg.seed)
 
@@ -116,7 +146,10 @@ def prepare_reference(cfg: CellpinConfig, panel_genes: list[str]) -> tuple[ad.An
         "n_panel_genes": len(panel_genes),
         "n_panel_genes_in_reference": len(panel),
         "panel_genes": list(panel_genes),
+        "label_key": label_key,
     }
+    # Stored with the reference, so applying the model uses the same column that training found.
+    ref.uns["prospatial"] = {"label_key": label_key or ""}
     return ref, info
 
 
@@ -129,16 +162,6 @@ def _spatial_input(qc_file: str | Path, analysis_cfg: AnalysisConfig) -> ad.AnnD
     analysis.normalize(adata, analysis_cfg.normalization, analysis_cfg.target_sum)
     adata.X = adata.layers[LAYER].copy()
     return adata
-
-
-def _device(cfg: CellpinConfig, torch) -> str:
-    """Where the model runs: an NVIDIA GPU when there is one, else the CPU.
-
-    Apple GPUs are only used when asked for (``accelerator: mps``): cellpin is not tested on them.
-    """
-    if cfg.accelerator != "auto":
-        return cfg.accelerator
-    return "cuda" if torch.cuda.is_available() else "cpu"
 
 
 def train(
@@ -169,9 +192,9 @@ def train(
 
     batch_size = cfg.batch_size or (512 if ref.n_obs > 30_000 else 256)
     batch_size = int(min(batch_size, max(2, ref.n_obs // 4)))
-    device = _device(cfg, torch)
+    device = torch_device(cfg.accelerator)
     work_dir = Path(out_model).parent / "training"
-    trainer_kwargs = {"accelerator": "gpu" if device == "cuda" else device, "seed": cfg.seed}
+    trainer_kwargs = {"accelerator": lightning_accelerator(device), "seed": cfg.seed}
     if device == "cpu":
         trainer_kwargs["precision"] = "32-true"
     model = cellpin.CellPin(sc_dataset, config=dict(cfg.model_config_overrides) or None)
@@ -198,7 +221,6 @@ def train(
         train_epochs=cfg.train_epochs,
         cellpin_version=cellpin.__version__,
         batch_key=cfg.batch_key,
-        label_key=cfg.label_key,
     )
     io.write_json(info, out_json)
     return info
@@ -221,7 +243,7 @@ def apply(
     spatial = _spatial_input(qc_file, analysis_cfg)
     sc_dataset, sp_dataset = cellpin.pp.setup_data(ref, spatial, layer=LAYER, batch_key=cfg.batch_key)
     model = cellpin.CellPin(sc_dataset, checkpoint=model_file)
-    model.to(_device(cfg, torch))
+    model.to(torch_device(cfg.accelerator))
     model.eval()
     loader = DataLoader(sp_dataset, batch_size=1024, shuffle=False)  # shuffle must stay off
 
@@ -262,9 +284,10 @@ def apply(
         "n_cells": int(out.n_obs),
         "imputed": cfg.impute,
     }
-    if cfg.label_key is not None:
+    label_key = ref.uns.get("prospatial", {}).get("label_key") or None
+    if label_key is not None:
         accuracy, out = cellpin.tl.label_transfer(
-            model, ref, cfg.label_key, out, conf_threshold=cfg.conf_threshold, sc_layer=LAYER, sp_layer=LAYER
+            model, ref, label_key, out, conf_threshold=cfg.conf_threshold, sc_layer=LAYER, sp_layer=LAYER
         )
         labels = out.obs["cellpin_annotation"].astype(str)
         info.update(

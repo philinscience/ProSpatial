@@ -38,6 +38,16 @@ jobs:
       - run: uv venv --allow-existing && uv pip install -e ".[dev,cellpin]" --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
       - run: .venv/bin/pytest -m cellpin
 
+  test-scvi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv venv --allow-existing && uv pip install -e ".[dev,scvi]" --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+      - run: .venv/bin/pytest -m scvi
+
   docs:
     runs-on: ubuntu-latest
     steps:

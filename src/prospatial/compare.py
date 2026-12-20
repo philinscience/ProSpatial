@@ -104,7 +104,7 @@ def compare_segmentations(
     agreement = agreement_matrix({r.method: r.boundaries for r in done}, roi.shrink(EDGE_MARGIN))
     _write_tables(out_dir, sample, xenium_dir, roi, results, metrics, agreement, n_transcripts)
 
-    image, extent = _stain_image(sdata, cfg.segmentation.cellpose.channels[-1])
+    image, extent = _stain_image(sdata, segment.DAPI)
     return write_report(
         out_dir=out_dir,
         sample=sample,

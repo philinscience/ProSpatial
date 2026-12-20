@@ -73,7 +73,7 @@ sc.pl.embedding(adata, basis="spatial", color="leiden_0.5")
 
 ## 5. Compare segmentation methods on one square
 
-The report above used the cells that the instrument shipped. To see what Cellpose, proseg and Baysor
+The report above used the cells that the instrument shipped. To see what Cellpose on DAPI, proseg and Baysor
 would do with the same tissue, run them on one small square:
 
 ```bash
@@ -84,7 +84,7 @@ prospatial compare --input data/Xenium_V1_human_Lung_2fov --output comparison
 On this machine (CPU only) that took 6 minutes. Open `comparison/comparison.html`, or look at the
 [comparison produced by this tutorial](examples/comparison.html).
 
-ProSpatial chose a 400 µm square of dense tissue and ran all four methods on it:
+ProSpatial chose a 400 µm square of dense tissue and ran the four default methods on it:
 
 ![Outlines of all four methods on the whole square](assets/compare_overview.png)
 
@@ -97,19 +97,19 @@ The table from the report:
 | Method | Cells | Median transcripts | Median genes | Median area (µm²) | Transcripts in cells | Runtime |
 |---|---|---|---|---|---|---|
 | 10x (shipped) | 2,509 | 54 | 24 | 42.8 | 93.8% | shipped |
-| Cellpose | 2,413 | 57 | 25 | 44.2 | 93.5% | 218 s |
-| Proseg | 2,503 | 54 | 24 | 43.0 | 95.2% | 63 s |
-| Baysor | 2,534 | 52 | 24 | 35.9 | 89.7% | 40 s |
+| Cellpose DAPI | 2,413 | 57 | 25 | 44.2 | 93.5% | 190 s |
+| Proseg | 2,502 | 54 | 24 | 43.0 | 94.9% | 64 s |
+| Baysor | 2,525 | 52 | 24 | 36.0 | 89.7% | 34 s |
 
 ![Metrics per method](assets/compare_metrics.png)
 
 Some things to notice in this example:
 
-- **Baysor draws smaller cells** (median 35.9 µm², against 43 to 44 µm² for the others) and leaves
-  more transcripts outside cells (89.7% inside, against 93.5 to 95.2%).
-- **Cellpose finds slightly fewer cells** (2,413, against about 2,500) with slightly more transcripts
-  each. It was the slowest on a CPU (218 s for this square).
-- **proseg keeps the most transcripts** (95.2%). Its outlines are jagged because it builds cells from
+- **Baysor draws smaller cells** (median 36.0 µm², against 43 to 44 µm² for the others) and leaves
+  more transcripts outside cells (89.7% inside, against 93.5 to 94.9%).
+- **Cellpose on DAPI finds slightly fewer cells** (2,413, against about 2,500) with slightly more
+  transcripts each. It was the slowest on a CPU (190 s for this square).
+- **proseg keeps the most transcripts** (94.9%). Its outlines are jagged because it builds cells from
   small boxes (voxels), not smooth polygons.
 
 proseg and Baysor contain random steps, so their numbers change a little from run to run.
@@ -119,7 +119,7 @@ The last figure asks whether the methods find the same cells:
 ![Share of cells matched between methods](assets/compare_agreement.png){ width="460" }
 
 10x, Cellpose and Baysor agree on 81 to 92% of their cells. proseg finds almost the same number of
-cells as 10x, but only 57 to 61% of them match by overlap, because its outlines have a different shape.
+cells as 10x, but only 58 to 61% of them match by overlap, because its outlines have a different shape.
 
 None of this says which method is right; there is no ground truth. The
 [guide to the comparison](compare.md) explains how to read each part.

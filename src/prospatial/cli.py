@@ -68,6 +68,10 @@ def _check_setup(cfg: Config) -> None:
             raise typer.BadParameter(
                 f"segmentation method '{method}' needs the {method} program: prospatial tools install {method}"
             )
+    if cfg.analysis.embedding == "scvi" and importlib.util.find_spec("scvi") is None:
+        raise typer.BadParameter(
+            "analysis.embedding is 'scvi' but scvi-tools is not installed: pip install 'prospatial[scvi]'"
+        )
     if cfg.cellpin.enabled:
         if not Path(cfg.cellpin.reference).exists():
             raise typer.BadParameter(f"cellpin reference not found: {cfg.cellpin.reference}")
@@ -137,6 +141,7 @@ def validate(config: ConfigOpt):
     typer.echo(
         f"cellpin     : {'on, reference ' + str(cfg.cellpin.reference) if cfg.cellpin.enabled else 'off'}"
     )
+    typer.echo(f"Embedding   : {cfg.analysis.embedding}")
     typer.echo(f"Metadata    : {', '.join(metadata_columns(samples)) or 'none'}")
     typer.echo(f"Samples ({len(samples)}):")
     from prospatial.he import resolve
@@ -235,7 +240,7 @@ def compare(
     output: Annotated[Path, typer.Option("--output", "-o", help="Folder for the comparison.")],
     methods: Annotated[
         str, typer.Option("--methods", "-m", help="Comma-separated methods to compare.")
-    ] = "10x,cellpose,proseg,baysor",
+    ] = "10x,cellpose_dapi,proseg,baysor",
     size: Annotated[float, typer.Option("--size", help="Side of the square, in microns.")] = 400.0,
     center: Annotated[
         str | None,
@@ -330,6 +335,7 @@ def doctor():
         ("sopa", installed("sopa")),
         ("cellpose", installed("cellpose")),
         ("cellpin", installed("cellpin").replace("not installed", "not installed (optional extra)")),
+        ("scvi-tools", installed("scvi-tools").replace("not installed", "not installed (optional extra)")),
     ]
     for name in tools.TOOLS:
         found = tools.find(name)
@@ -484,6 +490,8 @@ def step_analyze(config: ConfigOpt, method: MethodOpt):
         paths.analysis(method),
         paths.markers(method),
         cellpin_files=[paths.cellpin(s, method) for s in names] if cfg.cellpin.enabled else None,
+        out_cell_types=paths.cell_types(method),
+        out_cell_type_markers=paths.cell_type_markers(method),
     )
 
 
@@ -516,6 +524,8 @@ def step_report(config: ConfigOpt, method: MethodOpt):
         [paths.he_json(s) for s in names],
         [paths.he_png(s) for s in names],
         paths.report(method),
+        cell_types_csv=paths.cell_types(method),
+        cell_type_markers_csv=paths.cell_type_markers(method),
         cellpin_train_json=paths.cellpin_train_json if cfg.cellpin.enabled else None,
         cellpin_jsons=[paths.cellpin_json(s, method) for s in names] if cfg.cellpin.enabled else None,
         other_method_jsons=others or None,

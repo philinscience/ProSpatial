@@ -339,3 +339,13 @@ def test_guide_names_every_top_level_output(project, tmp_path):
     for expected in ("report_10x.html", "summary.csv", "clustered.h5ad", "cells_qc.h5ad", "run/config.yaml"):
         assert expected in text
     assert "cellpin.h5ad" not in text  # cellpin is off by default
+
+
+def test_cellpin_label_column_is_found_by_name():
+    from prospatial.cellpin_step import resolve_label_key
+
+    assert resolve_label_key("auto", ["donor", "Cell_Type", "n_counts"]) == "Cell_Type"
+    assert resolve_label_key("auto", ["label", "annotation"]) == "annotation"  # the more specific name wins
+    assert resolve_label_key("auto", ["donor", "n_counts"]) is None
+    assert resolve_label_key("my_labels", ["cell_type"]) == "my_labels"  # an explicit choice is kept
+    assert resolve_label_key(None, ["cell_type"]) is None
