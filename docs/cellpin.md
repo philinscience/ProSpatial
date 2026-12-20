@@ -23,7 +23,7 @@ Install the extra first: `uv pip install -e ".[cellpin]"`. A GPU is strongly rec
 | labels | `obs["cellpin_annotation"]`, `obs["cellpin_annotation_certainty"]` |
 | model | `cellpin/model.pt`, prepared reference in `cellpin/reference.h5ad` |
 
-The model is trained once per run and applied to every sample, so all samples share one embedding.
+The model is trained once per run and applied to every sample.
 The merged analysis table keeps the measured panel only. The imputed layers stay in the per-sample
 files, where `var["is_measured"]` marks panel genes and the measured counts remain in `layers["counts"]`.
 

@@ -2,7 +2,7 @@
 
 ```yaml
 segmentation:
-  methods: ["10x"]          # one or several of: 10x, cellpose_dapi, cellpose, proseg, baysor
+  methods: ["cellpose_dapi"]   # one or several of: cellpose_dapi, cellpose, proseg, baysor, 10x
 ```
 
 | Method | What it uses | Needs | Speed on a whole slide |
@@ -13,7 +13,8 @@ segmentation:
 | `proseg` | Transcript positions, starting from the 10x cells | `prospatial tools install` | tens of minutes |
 | `baysor` | Transcript positions, starting from the 10x cells | `prospatial tools install` | tens of minutes to hours |
 
-The default is `10x`. Not sure which to use? [Compare them on a small square](compare.md) first.
+The default is `cellpose_dapi`. For a first quick look at a run, `10x` gives a report in minutes:
+`prospatial run --input ... --output ... --methods 10x`. Not sure which to use? [Compare them on a small square](compare.md) first.
 
 ## One cell table for every method
 

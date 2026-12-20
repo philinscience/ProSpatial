@@ -15,7 +15,8 @@ from prospatial.samples import discover, load_samples, sample_name_from_folder
 
 def test_config_defaults_and_relative_paths(project):
     cfg = load_config(project["config"])
-    assert cfg.segmentation.methods == ["10x"]
+    assert Config(samples="samples.csv").segmentation.methods == ["cellpose_dapi"]
+    assert cfg.segmentation.methods == ["10x"]  # set by the test project
     assert cfg.cellpin.enabled is False
     assert cfg.output_dir == project["tmp"] / "results"
     assert cfg.samples == project["sheet"]

@@ -30,7 +30,7 @@ def prospatial(*args, check=True):
 
 def test_single_sample_without_config(bundle, tmp_path):
     out = tmp_path / "out"
-    prospatial("run", "--input", bundle, "--output", out, "--cores", 2)
+    prospatial("run", "--input", bundle, "--output", out, "--methods", "10x", "--cores", 2)
     report = out / "report_10x.html"
     assert report.exists()
     html = report.read_text()

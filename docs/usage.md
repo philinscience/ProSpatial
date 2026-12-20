@@ -6,6 +6,9 @@
 prospatial run --input /data/output-XETG00050__0082238__89__20260129__093907 --output results --cores 8
 ```
 
+The default segmentation, Cellpose on DAPI, takes hours per slide on a CPU and far less on a GPU. For
+a quick first report that uses the cells shipped by the instrument, add `--methods 10x`.
+
 ## Several samples
 
 Point `--input` at a folder that contains the Xenium output folders:
@@ -51,7 +54,8 @@ prospatial run -c my_project/config.yaml --cores 16
 
 ## What the workflow does
 
-1. **segment**: builds one cell table per sample, in the same layout for every segmentation method.
+1. **segment**: segments the cells (by default with Cellpose on the DAPI stain) and builds one cell
+   table per sample, in the same layout for every segmentation method.
 2. **he**: records the H&E link and draws an overview.
 3. **qc**: marks cells that fail and computes sample metrics. See [Quality control](qc.md).
 4. **cellpin** (only when switched on): trains on the reference once, then processes each sample.
@@ -66,15 +70,14 @@ large cells collect more transcripts, and cell size differs between cell types, 
 total count per cell can remove real differences. Set `analysis.normalization: total` for the
 classical total-count normalisation.
 
-## Embedding: PCA, scVI or cellpin
+## Embedding: PCA or scVI
 
-Clusters and UMAP are computed on an embedding of the cells. There are three choices:
+Clusters and UMAP are computed on an embedding of the cells. There are two choices:
 
 | Setting | Embedding | Batch correction across samples |
 |---|---|---|
 | default | PCA of the normalised counts | none |
 | `analysis.embedding: scvi` | scVI latent space | yes, for `analysis.scvi.batch_key` (default `sample`) |
-| `cellpin.enabled: true` | [cellpin](cellpin.md) embedding | through the shared reference |
 
 ```yaml
 analysis:
@@ -82,6 +85,8 @@ analysis:
   scvi:
     batch_key: sample        # or a metadata column, for example slide or patient
 ```
+
+When [cellpin](cellpin.md) is switched on, its embedding is used in place of PCA.
 
 scVI needs an extra install: `uv pip install -e ".[scvi]"`. It trains on the raw counts of the cells
 that passed QC; a GPU makes it much faster. The latent space is stored in `obsm["X_scVI"]`. If both

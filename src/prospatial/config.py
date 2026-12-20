@@ -56,8 +56,9 @@ class BaysorConfig(_Model):
 
 
 class SegmentationConfig(_Model):
-    # "10x" uses the segmentation shipped in the Xenium output (no re-segmentation).
-    methods: list[SegmentationMethod] = ["10x"]
+    # Default: Cellpose on the DAPI stain. "10x" uses the segmentation shipped in the Xenium output
+    # (no re-segmentation, takes seconds).
+    methods: list[SegmentationMethod] = ["cellpose_dapi"]
     qv_threshold: int = Field(
         20, ge=0, description="Transcripts below this Q-score are not assigned to cells"
     )

@@ -19,6 +19,7 @@ Every command explains its options with `--help`.
 | Option | Meaning |
 |---|---|
 | `--cores N` | CPU cores to use. Default 8. |
+| `--methods 10x` | Without a config: segmentation methods, comma-separated. Default `cellpose_dapi`. |
 | `--dry-run` | Show what would run. |
 | `--until segment`, `qc` or `analyze` | Stop after that step, for example to look at QC before clustering. |
 | anything else | Passed to Snakemake, for example `--forcerun qc` or `--keep-going`. |

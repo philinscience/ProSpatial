@@ -4,7 +4,7 @@ This tutorial runs ProSpatial on a small public dataset: two fields of view of h
 with the Xenium human lung panel (289 genes) and published by 10x Genomics. Everything shown here was
 produced by the commands on this page, on a Linux machine without a GPU.
 
-You need a working [installation](install.md), about 2 GB of disk space and ten minutes.
+You need a working [installation](install.md), about 2 GB of disk space and, without a GPU, about 45 minutes (most of it Cellpose).
 
 ## 1. Get the data
 
@@ -21,30 +21,29 @@ folder.
 prospatial run --input data/Xenium_V1_human_Lung_2fov --output results --cores 8
 ```
 
-On this dataset it finishes in under a minute (24 seconds with 16 cores on the machine that built this
-page) and ends with:
+The default segmentation is Cellpose on the DAPI stain. On the CPU-only machine that built this page it took 36 minutes with 16 cores; with a GPU it is much faster. For a first look in under a minute, add `--methods 10x` to use the cells shipped by the instrument. It ends with:
 
 ```text
 Done. Results are in /home/user/results
-  Report   /home/user/results/report_10x.html
+  Report   /home/user/results/report_cellpose_dapi.html
   Summary  /home/user/results/summary.csv
   Guide    /home/user/results/README.md   (what every file is)
 ```
 
 ## 3. Read the report
 
-Open `results/report_10x.html` in a browser, or look at the
-[report produced by this tutorial](examples/report_10x.html).
+Open `results/report_cellpose_dapi.html` in a browser, or look at the
+[report produced by this tutorial](examples/report_cellpose_dapi.html).
 
 The top of the report gives the totals. For this dataset:
 
 | | |
 |---|---|
-| Cells detected | 11,898 |
-| Cells passing QC | 11,820 (99.3%) |
+| Cells detected | 11,212 |
+| Cells passing QC | 11,208 (over 99.9%) |
 | Genes in panel | 289 |
-| Median transcripts per cell | 56 |
-| Median genes per cell | 25 |
+| Median transcripts per cell | 55 |
+| Median genes per cell | 24 |
 | Clusters at resolution 0.5 | 4 |
 
 Below the totals come warnings (none here), the QC plots, the UMAP with clusters, marker genes, and
@@ -57,13 +56,13 @@ maps of the tissue:
 ## 4. Use the results
 
 `results/README.md` lists every file ([explained here](outputs.md)). The file for further analysis is
-`results/analysis/10x/clustered.h5ad`:
+`results/analysis/cellpose_dapi/clustered.h5ad`:
 
 ```python
 import anndata as ad
 import scanpy as sc
 
-adata = ad.read_h5ad("results/analysis/10x/clustered.h5ad")
+adata = ad.read_h5ad("results/analysis/cellpose_dapi/clustered.h5ad")
 print(adata)
 sc.pl.umap(adata, color="leiden_0.5")
 sc.pl.embedding(adata, basis="spatial", color="leiden_0.5")
@@ -73,8 +72,8 @@ sc.pl.embedding(adata, basis="spatial", color="leiden_0.5")
 
 ## 5. Compare segmentation methods on one square
 
-The report above used the cells that the instrument shipped. To see what Cellpose on DAPI, proseg and Baysor
-would do with the same tissue, run them on one small square:
+The report above used the default segmentation, Cellpose on DAPI. To see how it compares with the
+cells shipped by the instrument, proseg and Baysor on the same tissue, run them all on one small square:
 
 ```bash
 prospatial tools install          # once: installs proseg and Baysor
@@ -84,7 +83,7 @@ prospatial compare --input data/Xenium_V1_human_Lung_2fov --output comparison
 On this machine (CPU only) that took 6 minutes. Open `comparison/comparison.html`, or look at the
 [comparison produced by this tutorial](examples/comparison.html).
 
-ProSpatial chose a 400 µm square of dense tissue and ran the four default methods on it:
+ProSpatial chose a 400 µm square of dense tissue and ran all four methods on it:
 
 ![Outlines of all four methods on the whole square](assets/compare_overview.png)
 

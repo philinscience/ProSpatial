@@ -12,7 +12,7 @@ samples: samples.csv            # sample sheet: sample, path, [he_image], [he_al
 output_dir: results
 
 segmentation:
-  methods: ["10x"]              # any of: 10x (shipped with the run), cellpose_dapi, cellpose, proseg, baysor
+  methods: ["cellpose_dapi"]    # any of: cellpose_dapi, cellpose, proseg, baysor, 10x (shipped with the run, fastest)
   qv_threshold: 20              # transcripts below this Q-score are not assigned to cells (re-segmentation)
   min_transcripts: 10           # cells below this are dropped at aggregation (re-segmentation)
   cellpose:

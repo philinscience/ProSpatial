@@ -12,7 +12,7 @@ uv pip install -e .
 ```
 
 `pip install -e .` in any Python environment works the same way. This installs everything for the
-default workflow and for Cellpose (version 4).
+default workflow, which segments with Cellpose (version 4) on the DAPI stain.
 
 ## 2. proseg and Baysor (only for those two methods)
 
@@ -73,7 +73,8 @@ Nothing needs to be configured. ProSpatial asks PyTorch what the machine has and
 | Apple Silicon | GPU (MPS) | CPU, unless you set their `accelerator: mps` |
 | No GPU | CPU | CPU |
 
-The default workflow (10x segmentation, QC, clustering, report), proseg and Baysor do not use a GPU.
+Cellpose is the step that gains most from a GPU, and it is part of the default workflow. QC,
+clustering, the report, the `10x` method, proseg and Baysor do not use one.
 To force a choice, set `segmentation.cellpose.gpu: true` or `false`, and `cellpin.accelerator: cpu`.
 
 If `prospatial doctor` shows no GPU on a machine that has one, the installed PyTorch build does not
@@ -89,7 +90,7 @@ On a machine with a GPU, steps that use it run one at a time, so they do not com
 
 | Step | Memory | Time per sample |
 |---|---|---|
-| Default workflow, 170,000 cells | below 16 GB | about 6 minutes on 16 cores |
-| Cellpose, whole slide | 16 GB or more | hours on a CPU, far less on a GPU |
+| Default workflow (Cellpose on DAPI), whole slide | 16 GB or more | hours on a CPU, far less on a GPU |
+| With `--methods 10x`, 170,000 cells | below 16 GB | about 6 minutes on 16 cores |
 | proseg, Baysor, whole slide | grows with the number of transcripts | tens of minutes to hours |
 | cellpin training | depends on the reference | a GPU is strongly recommended |

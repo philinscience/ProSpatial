@@ -7,8 +7,8 @@ repository with one installable package.
 
 - The `prospatial` command and one Snakemake workflow, for one sample or many, with optional metadata.
 - Settings and sample sheet are checked before anything runs.
-- Segmentation with the cells shipped by the instrument, Cellpose 4 (`cellpose_dapi` on DAPI only,
-  `cellpose` on stains of your choice), proseg or Baysor, through the
+- Segmentation with Cellpose 4 (`cellpose_dapi` on DAPI only, the default; `cellpose` on stains of
+  your choice), proseg, Baysor or the cells shipped by the instrument, through the
   sopa Python API. `prospatial tools install` sets up proseg and Baysor.
 - `prospatial compare`: head-to-head comparison of the segmentation methods on one square of a sample.
 - QC that marks cells instead of deleting them: fixed floors, control-count ceiling, per-sample

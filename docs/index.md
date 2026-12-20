@@ -16,13 +16,13 @@ prospatial run --input data/Xenium_V1_human_Lung_2fov --output results
 prospatial compare --input data/Xenium_V1_human_Lung_2fov --output comparison
 ```
 
-The second command writes `results/report_10x.html`. The third compares four segmentation methods on
+The second command writes `results/report_cellpose_dapi.html`. The third compares four segmentation methods on
 one small square of the tissue. The [tutorial](tutorial.md) walks through both.
 
 ## What it does
 
-- **Segmentation:** uses the cells shipped by the instrument, or re-segments with Cellpose (on DAPI,
-  or on stains you choose), proseg or Baysor. [Compare them](compare.md) on a small square before committing hours to a whole slide.
+- **Segmentation:** Cellpose on DAPI by default; also Cellpose on stains you choose, proseg, Baysor,
+  or the cells shipped by the instrument. [Compare them](compare.md) on a small square before committing hours to a whole slide.
 - **Quality control:** marks cells that fail, with the reason. Nothing is deleted.
 - **Clustering:** normalisation, UMAP, clusters at several resolutions, marker genes.
 - **Report:** one HTML file per run. A [README in the results folder](outputs.md) explains every file.

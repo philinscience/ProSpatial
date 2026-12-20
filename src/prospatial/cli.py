@@ -121,7 +121,7 @@ def init(
                 "run_id": "xenium_run",
                 "samples": "samples.csv",
                 "output_dir": str(output),
-                "segmentation": {"methods": ["10x"]},
+                "segmentation": {"methods": ["cellpose_dapi"]},
                 "cellpin": {"enabled": False},
             },
             fh,
@@ -170,6 +170,14 @@ def run(
     output: Annotated[
         Path | None, typer.Option("--output", "-o", help="Without a config: results folder.")
     ] = None,
+    methods: Annotated[
+        str | None,
+        typer.Option(
+            "--methods",
+            "-m",
+            help="Without a config: comma-separated segmentation methods. Default: cellpose_dapi.",
+        ),
+    ] = None,
     cores: Annotated[int, typer.Option("--cores", "-j", help="CPU cores for the workflow.")] = 8,
     dry_run: Annotated[bool, typer.Option("--dry-run", "-n", help="Show what would run.")] = False,
     until: Annotated[
@@ -181,15 +189,18 @@ def run(
         raise typer.BadParameter(
             "give either --config, or --input (with --output) for a run with default settings"
         )
-    if config is not None and output is not None:
-        raise typer.BadParameter("--output only applies without --config; set output_dir in the config")
+    if config is not None and (output is not None or methods is not None):
+        raise typer.BadParameter("--output and --methods only apply without --config; set them in the config")
     if config is None:
         # No config given: write a minimal one into the results folder and use defaults for the rest.
         output = (output or Path("results")).resolve()
         config = Paths(output).config
         config.parent.mkdir(parents=True, exist_ok=True)
         with config.open("w") as fh:
-            yaml.safe_dump({"input": str(input.resolve()), "output_dir": str(output)}, fh)
+            minimal: dict = {"input": str(input.resolve()), "output_dir": str(output)}
+            if methods is not None:
+                minimal["segmentation"] = {"methods": _parse_methods(methods)}
+            yaml.safe_dump(minimal, fh)
     cfg, samples, paths = _load(config)
     _check_setup(cfg)
     paths.root.mkdir(parents=True, exist_ok=True)
@@ -263,10 +274,7 @@ def compare(
 
     if not is_xenium_bundle(input):
         raise typer.BadParameter(f"{input} is not a Xenium output folder")
-    chosen = [m.strip() for m in methods.split(",") if m.strip()]
-    unknown = sorted(set(chosen) - set(SEGMENTATION_METHODS))
-    if unknown or not chosen:
-        raise typer.BadParameter(f"--methods must name some of {list(SEGMENTATION_METHODS)}")
+    chosen = _parse_methods(methods)
     xy = _parse_center(center) if center else None
     cfg = load_config(config) if config else Config(input=input.resolve())
     try:
@@ -283,6 +291,13 @@ def compare(
     except ValueError as err:  # a region that cannot be used: say so without a traceback
         raise typer.BadParameter(str(err)) from err
     typer.echo(f"\nDone. Open {html}")
+
+
+def _parse_methods(text: str) -> list[str]:
+    chosen = [m.strip() for m in text.split(",") if m.strip()]
+    if not chosen or set(chosen) - set(SEGMENTATION_METHODS):
+        raise typer.BadParameter(f"--methods must name some of {list(SEGMENTATION_METHODS)}")
+    return chosen
 
 
 def _parse_center(text: str) -> tuple[float, float]:

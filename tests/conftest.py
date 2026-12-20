@@ -173,6 +173,8 @@ def project(tmp_path) -> dict:
         "run_id": "test_run",
         "samples": "samples.csv",
         "output_dir": "results",
+        # The synthetic bundles have no images, so the tests use the shipped segmentation.
+        "segmentation": {"methods": ["10x"]},
         "analysis": {"n_pcs": 10, "resolutions": [0.3, 0.8]},
     }
     with config.open("w") as fh:

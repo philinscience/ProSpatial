@@ -8,8 +8,8 @@ Xenium folder ─► segment ─► QC ─► [cellpin] ─► cluster ─► re
                    H&E link (optional) ──────────────────────┘
 ```
 
-- **Segmentation:** the cells shipped by the instrument, Cellpose 4 on DAPI or on your own choice of
-  stains, proseg or Baysor.
+- **Segmentation:** Cellpose 4 on DAPI by default; also Cellpose on your own choice of stains, proseg,
+  Baysor, or the cells shipped by the instrument.
 - **Head-to-head comparison** of the segmentation methods on one small square of your tissue.
 - **Quality control** that marks cells instead of deleting them.
 - **Clustering, markers and one HTML report** per run.
@@ -38,7 +38,7 @@ prospatial example --dest data            # 280 MB, two fields of view of human 
 prospatial run --input data/Xenium_V1_human_Lung_2fov --output results --cores 8
 ```
 
-Open `results/report_10x.html`. `results/README.md` explains every other file.
+Open `results/report_cellpose_dapi.html`. `results/README.md` explains every other file.
 
 ## Compare segmentation methods on one square
 
@@ -56,6 +56,7 @@ table. On a CPU it takes about five minutes.
 
 ```bash
 prospatial run --input /data/my_xenium_run --output results          # one folder, or a folder of folders
+prospatial run --input /data/my_xenium_run --output quick --methods 10x   # fast first look, shipped cells
 
 prospatial init --input /data/my_xenium_run --dest my_project        # writes config.yaml and samples.csv
 prospatial validate -c my_project/config.yaml                        # checks everything, runs nothing
@@ -91,10 +92,13 @@ ruff check . && ruff format --check .
 Set `PROSPATIAL_TEST_DATA` to a Xenium output folder to also test the segmentation comparison on real
 data.
 
+## Licence and author
+
+MIT licence, see [LICENSE](LICENSE). Written by Philipp Putze.
+
 ## Limits
 
-- With the default PCA embedding there is no batch correction across samples; switch on scVI or cellpin
-  for that.
+- With the default PCA embedding there is no batch correction across samples; switch on scVI for that.
 - Expression imputed by cellpin and transferred labels are model output. Check them against the
   measured counts.
 - The segmentation comparison has no ground truth. It shows how the methods differ, not which is right.
