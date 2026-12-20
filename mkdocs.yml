@@ -1,0 +1,49 @@
+site_name: ProSpatial
+site_description: From Xenium output folders to QC'd, clustered cells and a report
+repo_url: https://github.com/philinscience/ProSpatial
+repo_name: philinscience/ProSpatial
+edit_uri: ""
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle: { icon: material/brightness-7, name: Switch to dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle: { icon: material/brightness-4, name: Switch to light mode }
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Install: install.md
+      - Tutorial on public data: tutorial.md
+  - Guides:
+      - Running your own samples: usage.md
+      - Understanding the results: outputs.md
+      - Comparing segmentation methods: compare.md
+      - Segmentation: segmentation.md
+      - Quality control: qc.md
+      - H&E images: he.md
+      - cellpin (optional): cellpin.md
+  - Reference:
+      - All settings: configuration.md
+      - Commands: commands.md
+      - Changelog: changelog.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.snippets: { base_path: ["."], check_paths: true }

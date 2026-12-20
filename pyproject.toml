@@ -1,0 +1,66 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "prospatial"
+version = "0.1.0"
+description = "From Xenium output folders to QC'd, clustered cells and a report: one or many samples, four segmentation methods, optional cellpin"
+readme = "README.md"
+requires-python = ">=3.11.4"
+authors = [{ name = "Saur Lab" }]
+dependencies = [
+  "anndata>=0.11",
+  "scanpy>=1.11",
+  "spatialdata>=0.7.3",
+  "spatialdata-io>=0.3",
+  "snakemake>=8.20",
+  "pandas>=2.2",
+  "numpy>=1.26",
+  "scipy>=1.13",
+  "pyarrow>=16",
+  "h5py>=3.11",
+  "matplotlib>=3.9",
+  "igraph>=0.11",
+  "leidenalg>=0.10",
+  "pydantic>=2.7",
+  "typer>=0.12",
+  "pyyaml>=6",
+  "jinja2>=3.1",
+  "tifffile>=2024.8",
+  # Segmentation: cellpose 4 and the sopa wrappers for cellpose, proseg and Baysor.
+  # proseg and Baysor themselves are separate programs: `prospatial tools install`.
+  "sopa[cellpose,baysor]>=2.3",
+  "cellpose>=4",
+  "geopandas>=1.0",
+  "shapely>=2.0",
+  "platformdirs>=4",
+]
+
+[project.optional-dependencies]
+# Optional reference-based embedding, denoising and label transfer.
+cellpin = ["cellpin>=0.4.0", "torch>=2.9.1"]
+dev = ["pytest>=8", "pytest-cov", "ruff>=0.8", "pre-commit"]
+docs = ["mkdocs-material>=9.5"]
+
+[project.scripts]
+prospatial = "prospatial.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/prospatial"]
+
+[tool.ruff]
+line-length = 110
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "UP", "W"]
+ignore = ["E501", "B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+  "slow: end-to-end tests that run the whole workflow",
+  "cellpin: tests that train a small cellpin model (needs the cellpin extra)",
+]

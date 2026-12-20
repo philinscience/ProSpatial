@@ -1,0 +1,32 @@
+  :root { --ink:#191919; --ink2:#666666; --line:#e7e7e7; --plane:#f9f9f9; --surface:#ffffff;
+          --warn:#fbb315; --crit:#dc3c3d; --good:#0aac23; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--plane); color:var(--ink); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:24px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 2px; font-weight:600; }
+  h2 { font-size:17px; margin:34px 0 10px; font-weight:600; }
+  h3 { font-size:14px; margin:18px 0 6px; font-weight:600; }
+  p { margin:6px 0; max-width:78ch; }
+  .sub { color:var(--ink2); }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:10px 0; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:16px 0; }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .tile .label { color:var(--ink2); font-size:12px; }
+  .tile .value { font-size:24px; font-weight:600; }
+  .tile .note { color:var(--ink2); font-size:12px; }
+  .wrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--ink2); font-weight:500; }
+  td.num { font-variant-numeric:tabular-nums; }
+  td.wrapcell { white-space:normal; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:10px; }
+  .grid img, .card img { max-width:100%; height:auto; display:block; }
+  .flag { display:flex; gap:8px; align-items:baseline; padding:4px 0; }
+  .flag .icon { color:#8a5a00; font-weight:700; }
+  .ok .icon { color:#006c10; }
+  details { background:var(--surface); border:1px solid var(--line); border-radius:8px; margin:10px 0; padding:0 16px; }
+  details > summary { cursor:pointer; padding:12px 0; font-weight:600; }
+  details[open] { padding-bottom:14px; }
+  pre { background:var(--plane); border:1px solid var(--line); border-radius:6px; padding:10px; overflow-x:auto; font-size:12px; }
+  .note { color:var(--ink2); font-size:13px; }

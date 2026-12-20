@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ run_id }} · {{ method }} · Xenium report</title>
+<style>
+{% include "_style.css" %}
+</style>
+</head>
+<body>
+<main>
+  <h1>{{ run_id }}</h1>
+  <div class="sub">Xenium report · segmentation: {{ method }} · generated {{ generated }}</div>
+
+  <div class="tiles">
+    {% for t in tiles %}
+    <div class="tile"><div class="label">{{ t.label }}</div><div class="value">{{ t.value }}</div>{% if t.note %}<div class="note">{{ t.note }}</div>{% endif %}</div>
+    {% endfor %}
+  </div>
+
+  <h2>Warnings</h2>
+  <div class="card">
+    {% if warnings %}
+      {% for w in warnings %}<div class="flag"><span class="icon">&#9888; Warning</span><span><b>{{ w.sample }}</b>: {{ w.text }}</span></div>{% endfor %}
+      <p class="note">Warnings come from the sample-level limits in <code>qc.warn</code>. They do not remove any data.</p>
+    {% else %}
+      <div class="flag ok"><span class="icon">&#10003; OK</span><span>No sample crossed a warning limit.</span></div>
+    {% endif %}
+  </div>
+
+  <h2>Samples</h2>
+  <div class="card wrap">
+    <table>
+      <thead><tr>{% for h in table_header %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in table_rows %}<tr>{% for c in row %}<td class="num">{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <p class="note">Control rates are counts per control feature relative to counts per gene, among transcripts assigned to cells.
+  Cells fail QC below {{ qc.min_counts }} transcripts or {{ qc.min_genes }} genes, above {{ '%g' % (100 * qc.max_control_fraction) }}% control counts{% if qc.mad.enabled %},
+  or as per-sample outliers ({{ '%g' % qc.mad.nmads }} MADs on the log scale){% endif %}. Failing cells stay in the QC tables, flagged.</p>
+
+  {% if comparison %}
+  <h2>Sample comparison</h2>
+  <div class="grid">{% for img in comparison %}<div class="card"><img src="data:image/png;base64,{{ img }}" alt="sample comparison"></div>{% endfor %}</div>
+  {% endif %}
+
+  {% if methods_table %}
+  <h2>Segmentation methods</h2>
+  <div class="card wrap"><table>
+    <thead><tr>{% for h in methods_table.header %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in methods_table.rows %}<tr>{% for c in row %}<td class="num">{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+
+  <h2>Clustering</h2>
+  <p class="note">Cells passing QC. Normalisation: {{ normalization }}. Embedding: {{ embedding }}.</p>
+  <div class="grid">{% for img in clustering %}<div class="card"><img src="data:image/png;base64,{{ img }}" alt="UMAP"></div>{% endfor %}</div>
+  {% for img in composition %}<div class="card"><img src="data:image/png;base64,{{ img }}" alt="composition"></div>{% endfor %}
+  {% if dotplot %}<div class="card"><img src="data:image/png;base64,{{ dotplot }}" alt="marker dot plot"></div>{% endif %}
+  {% if marker_rows %}
+  <details><summary>Top markers per cluster (resolution {{ '%g' % resolution }})</summary>
+    <div class="wrap"><table><thead><tr><th>Cluster</th><th>Genes (Wilcoxon, measured counts)</th></tr></thead>
+    <tbody>{% for row in marker_rows %}<tr><td class="num">{{ row[0] }}</td><td class="wrapcell">{{ row[1] }}</td></tr>{% endfor %}</tbody></table></div>
+  </details>
+  {% endif %}
+
+  {% if cellpin %}
+  <h2>cellpin</h2>
+  <div class="card">
+    <p>Reference: <code>{{ cellpin.train.reference }}</code></p>
+    <div class="wrap"><table><tbody>
+      <tr><th>Reference cells</th><td class="num">{{ '{:,}'.format(cellpin.train.n_reference_cells) }}</td></tr>
+      <tr><th>Genes in model</th><td class="num">{{ '{:,}'.format(cellpin.train.n_reference_genes) }}</td></tr>
+      <tr><th>Panel genes found in reference</th><td class="num">{{ cellpin.train.n_panel_genes_in_reference }} of {{ cellpin.train.n_panel_genes }}</td></tr>
+      <tr><th>Mode</th><td>{{ 'embedding and imputation' if cellpin.imputed else 'embedding only' }}</td></tr>
+      {% if cellpin.accuracy is not none %}<tr><th>Label accuracy on held-out reference cells</th><td class="num">{{ '%.1f' % (100 * cellpin.accuracy) }}%</td></tr>{% endif %}
+      {% if cellpin.fraction_unknown is not none %}<tr><th>Spatial cells labelled Unknown</th><td class="num">{{ '%.1f' % (100 * cellpin.fraction_unknown) }}%</td></tr>{% endif %}
+      {% if cellpin.median_r is not none %}<tr><th>Median per-gene Pearson r, measured vs imputed</th><td class="num">{{ '%.2f' % cellpin.median_r }}</td></tr>{% endif %}
+    </tbody></table></div>
+    <p class="note">Imputed values are model estimates, not measurements. Held-out accuracy is measured on reference cells and
+    does not show that labels are correct in the tissue: check them against markers in the measured counts.</p>
+  </div>
+  {% if cellpin.labels_plot %}<div class="card"><img src="data:image/png;base64,{{ cellpin.labels_plot }}" alt="label counts"></div>{% endif %}
+  {% endif %}
+
+  <h2>Per sample</h2>
+  {% for s in samples %}
+  <details {% if samples|length == 1 %}open{% endif %}><summary>{{ s.name }}{% if s.warnings %} · {{ s.warnings|length }} warning{{ 's' if s.warnings|length > 1 }}{% endif %}</summary>
+    {% for w in s.warnings %}<div class="flag"><span class="icon">&#9888; Warning</span><span>{{ w }}</span></div>{% endfor %}
+    {% for img in s.figures %}<img src="data:image/png;base64,{{ img }}" alt="QC distribution">{% endfor %}
+    {% if s.fail_reasons %}
+    <h3>Cells failing QC, by first failing rule</h3>
+    <div class="wrap"><table><tbody>{% for r in s.fail_reasons %}<tr><th>{{ r[0] }}</th><td class="num">{{ r[1] }}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+    {% if s.segmentation_source %}
+    <h3>How cells were segmented</h3>
+    <div class="wrap"><table><tbody>{% for r in s.segmentation_source %}<tr><th>{{ r[0] }}</th><td class="num">{{ r[1] }}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+    <h3>Tissue maps</h3>
+    <div class="grid">{% for img in s.maps %}<div><img src="data:image/png;base64,{{ img }}" alt="tissue map"></div>{% endfor %}</div>
+    <h3>H&amp;E</h3>
+    {% if s.he_png %}
+      <p class="note">{{ s.he.image }}{% if s.he.registered %} · registered with {{ s.he.alignment }}{% else %} · linked, not registered (no alignment file){% endif %}</p>
+      <img src="data:image/png;base64,{{ s.he_png }}" alt="H&E overview" style="max-width:760px">
+    {% else %}<p class="note">No H&amp;E image linked.</p>{% endif %}
+    {% if s.instrument %}
+    <h3>Instrument summary</h3>
+    <div class="wrap"><table><tbody>{% for k, v in s.instrument.items() %}<tr><th>{{ k }}</th><td class="num">{{ v }}</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+  </details>
+  {% endfor %}
+
+  <h2>Run details</h2>
+  <details><summary>Configuration</summary><pre>{{ config_yaml }}</pre></details>
+  <details><summary>Software versions</summary>
+    <div class="wrap"><table><tbody>{% for k, v in versions.items() %}<tr><th>{{ k }}</th><td class="num">{{ v }}</td></tr>{% endfor %}</tbody></table></div>
+  </details>
+</main>
+</body>
+</html>

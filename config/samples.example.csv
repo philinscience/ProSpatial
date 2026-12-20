@@ -1,0 +1,3 @@
+sample,path,he_image,he_alignment,condition,patient
+S1,/data/xenium/output-XETG00050__0082238__89__20260129__093907,/data/he/S1_he_image.ome.tif,/data/he/S1_he_imagealignment.csv,tumor,P01
+S2,/data/xenium/output-XETG00050__0082238__114__20260129__093907,,,normal,P01

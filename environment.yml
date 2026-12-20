@@ -1,0 +1,13 @@
+# Everything in one conda environment, including proseg and Baysor:
+#   conda env create -f environment.yml && conda activate prospatial
+name: prospatial
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - pip
+  - rust-proseg
+  - baysor-cpp
+  - pip:
+      - -e .

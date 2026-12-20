@@ -1,0 +1,171 @@
+# prospatial workflow. Start it with `prospatial run`, which sets the config and working directory.
+#
+#   segment -> qc -> [cellpin_train -> cellpin_apply] -> analyze -> report -> summary
+#   he (per sample, independent of the segmentation method) ----------^
+#
+# Every rule calls one `prospatial step ...` command, so a failing step can be re-run by hand.
+
+import re
+import shlex
+import sys
+
+from prospatial import device
+from prospatial.config import load_config
+from prospatial.paths import Paths
+from prospatial.samples import load_samples
+
+CONFIG_FILE = config["prospatial_config"]
+cfg = load_config(CONFIG_FILE)
+SAMPLE_TABLE = load_samples(cfg)
+SAMPLES = list(SAMPLE_TABLE["sample"])
+METHODS = list(cfg.segmentation.methods)
+P = Paths(cfg.output_dir)
+STEP = f"{shlex.quote(sys.executable)} -m prospatial.cli step"
+CELLPIN = cfg.cellpin.enabled
+# cellpin is trained once, on the reference and the gene panel; the first method provides the panel.
+TRAIN_METHOD = METHODS[0]
+
+
+wildcard_constraints:
+    sample="|".join(re.escape(s) for s in SAMPLES),
+    method="|".join(re.escape(m) for m in METHODS),
+
+
+def uses_gpu(method):
+    return int(method == "cellpose" and device.use_gpu(cfg.segmentation.cellpose.gpu))
+
+
+rule all:
+    input:
+        [P.report(m) for m in METHODS],
+        P.summary,
+        P.guide,
+
+
+def segment_outputs():
+    """cells.h5ad always; the SpatialData zarr and Explorer files only when asked for."""
+    out = {"cells": P.cells("{sample}", "{method}")}
+    if cfg.outputs.spatialdata:
+        out["zarr"] = directory(P.zarr("{sample}", "{method}"))
+    return out
+
+
+rule segment:
+    output:
+        **segment_outputs(),
+    log:
+        P.log("segment", "{sample}", "{method}"),
+    threads: lambda wc: 1 if wc.method == "10x" and not cfg.outputs.spatialdata else 8
+    resources:
+        gpu=lambda wc: uses_gpu(wc.method),
+    shell:
+        "{STEP} segment -c {CONFIG_FILE:q} --sample {wildcards.sample:q} --method {wildcards.method} > {log:q} 2>&1"
+
+
+rule he:
+    output:
+        json=P.he_json("{sample}"),
+        png=P.he_png("{sample}"),
+    log:
+        P.log("he", "{sample}"),
+    shell:
+        "{STEP} he -c {CONFIG_FILE:q} --sample {wildcards.sample:q} > {log:q} 2>&1"
+
+
+rule qc:
+    input:
+        P.cells("{sample}", "{method}"),
+    output:
+        h5ad=P.qc("{sample}", "{method}"),
+        json=P.qc_json("{sample}", "{method}"),
+    log:
+        P.log("qc", "{sample}", "{method}"),
+    shell:
+        "{STEP} qc -c {CONFIG_FILE:q} --sample {wildcards.sample:q} --method {wildcards.method} > {log:q} 2>&1"
+
+
+if CELLPIN:
+
+    rule cellpin_train:
+        input:
+            qc=[P.qc(s, TRAIN_METHOD) for s in SAMPLES],
+            reference=str(cfg.cellpin.reference),
+        output:
+            model=P.cellpin_model,
+            reference=P.cellpin_reference,
+            json=P.cellpin_train_json,
+        log:
+            P.log("cellpin_train"),
+        threads: 8
+        resources:
+            gpu=1,
+        shell:
+            "{STEP} cellpin-train -c {CONFIG_FILE:q} --method {TRAIN_METHOD} > {log:q} 2>&1"
+
+    rule cellpin_apply:
+        input:
+            qc=P.qc("{sample}", "{method}"),
+            model=P.cellpin_model,
+            reference=P.cellpin_reference,
+        output:
+            h5ad=P.cellpin("{sample}", "{method}"),
+            json=P.cellpin_json("{sample}", "{method}"),
+        log:
+            P.log("cellpin_apply", "{sample}", "{method}"),
+        threads: 4
+        resources:
+            gpu=1,
+        shell:
+            "{STEP} cellpin-apply -c {CONFIG_FILE:q} --sample {wildcards.sample:q} --method {wildcards.method} > {log:q} 2>&1"
+
+
+def analyze_inputs(wc):
+    files = [P.qc(s, wc.method) for s in SAMPLES]
+    if CELLPIN:
+        files += [P.cellpin(s, wc.method) for s in SAMPLES]
+    return files
+
+
+rule analyze:
+    input:
+        analyze_inputs,
+    output:
+        h5ad=P.analysis("{method}"),
+        markers=P.markers("{method}"),
+    log:
+        P.log("analyze", "{method}"),
+    threads: 8
+    shell:
+        "{STEP} analyze -c {CONFIG_FILE:q} --method {wildcards.method} > {log:q} 2>&1"
+
+
+def report_inputs(wc):
+    files = [P.analysis(wc.method), P.markers(wc.method)]
+    files += [P.he_json(s) for s in SAMPLES]
+    files += [P.qc_json(s, m) for s in SAMPLES for m in METHODS]
+    if CELLPIN:
+        files += [P.cellpin_train_json] + [P.cellpin_json(s, wc.method) for s in SAMPLES]
+    return files
+
+
+rule report:
+    input:
+        report_inputs,
+    output:
+        P.report("{method}"),
+    log:
+        P.log("report", "{method}"),
+    shell:
+        "{STEP} report -c {CONFIG_FILE:q} --method {wildcards.method} > {log:q} 2>&1"
+
+
+rule summary:
+    input:
+        [P.qc_json(s, m) for s in SAMPLES for m in METHODS],
+    output:
+        csv=P.summary,
+        guide=P.guide,
+    log:
+        P.log("summary"),
+    shell:
+        "{STEP} summary -c {CONFIG_FILE:q} > {log:q} 2>&1"

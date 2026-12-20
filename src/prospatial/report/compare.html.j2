@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ sample }} · segmentation comparison</title>
+<style>
+{% include "_style.css" %}
+</style>
+</head>
+<body>
+<main>
+  <h1>Segmentation comparison · {{ sample }}</h1>
+  <div class="sub">One square of the slide, every method run on the same data · x {{ '%.0f' % roi.x_min }}–{{ '%.0f' % roi.x_max }} µm, y {{ '%.0f' % roi.y_min }}–{{ '%.0f' % roi.y_max }} µm · generated {{ generated }}</div>
+
+  <div class="tiles">
+    {% for t in tiles %}
+    <div class="tile"><div class="label">{{ t.label }}</div><div class="value">{{ t.value }}</div></div>
+    {% endfor %}
+  </div>
+
+  {% if skipped %}
+  <h2>Methods that did not run</h2>
+  <div class="card">
+    {% for s in skipped %}<div class="flag"><span class="icon">&#9888; Skipped</span><span><b>{{ s.method }}</b>: {{ s.error }}</span></div>{% endfor %}
+    <p class="note">proseg and Baysor are separate programs: <code>prospatial tools install</code> sets them up. <code>prospatial doctor</code> shows what is available on this machine.</p>
+  </div>
+  {% endif %}
+
+  <h2>At a glance</h2>
+  <div class="card wrap">
+    <table><thead><tr>{% for h in header %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in rows %}<tr>{% for cell in row %}<td class="{{ 'num' if not loop.first }}">{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+  </div>
+  <div class="card">
+    <h3>How to read this</h3>
+    <p><b>There is no ground truth here.</b> The numbers describe how the methods differ, not which one is right. Judge that by eye in the pictures below.</p>
+    <p><b>Transcripts in cells</b>: higher means fewer transcripts are thrown away, but a method can also get there by drawing cells too large.
+    <b>Negative controls</b> should stay near zero. <b>Median area</b> much above the nuclear size you expect for the tissue suggests cells that swallow their neighbours.</p>
+    <p>All methods are counted the same way: a transcript belongs to a cell if it lies inside the cell outline and has a Q-score at or above the threshold.
+    Per-cell numbers leave out cells within {{ '%g' % edge_margin }} µm of the border of the square, because those are cut off.</p>
+  </div>
+
+  <h2>The whole square</h2>
+  <div class="card"><img src="data:image/png;base64,{{ figures.overview }}" alt="cell outlines of every method on the nuclear stain, whole square"></div>
+
+  <h2>Close-up</h2>
+  <div class="card">
+    <img src="data:image/png;base64,{{ figures.closeup }}" alt="cell outlines of every method on the nuclear stain, close-up">
+    <p class="note">The central {{ '%.0f' % zoom_size }} µm of the square. Grey: nuclear stain. White dots: transcripts. Coloured lines: cell outlines.</p>
+  </div>
+
+  <h2>Metrics</h2>
+  <div class="card"><img src="data:image/png;base64,{{ figures.metrics }}" alt="metrics per method"></div>
+  <div class="card"><img src="data:image/png;base64,{{ figures.distributions }}" alt="per-cell distributions per method"></div>
+
+  {% if figures.agreement %}
+  <h2>Do the methods find the same cells?</h2>
+  <div class="card">
+    <img src="data:image/png;base64,{{ figures.agreement }}" alt="share of cells matched between methods" style="max-width:520px">
+    <p class="note">Read along a row: of this method's cells, the share that overlaps one cell of the other method well (intersection over union of at least {{ '%g' % iou_match }}).
+    proseg and Baysor start from the 10x cells by default, which pulls them towards the 10x result.</p>
+  </div>
+  {% endif %}
+
+  <h2>Files next to this page</h2>
+  <div class="card wrap">
+    <table><tbody>
+      <tr><th>metrics.csv</th><td class="wrapcell">The table above, as numbers.</td></tr>
+      <tr><th>agreement.csv</th><td class="wrapcell">Share of matched cells between each pair of methods.</td></tr>
+      <tr><th>figures/</th><td class="wrapcell">The figures of this page as PNG.</td></tr>
+      {% for m in files %}
+      <tr><th>{{ m }}/cells.h5ad</th><td class="wrapcell">Cell-by-gene counts for {{ m }} (open with scanpy or anndata).</td></tr>
+      <tr><th>{{ m }}/boundaries.parquet</th><td class="wrapcell">Cell outlines for {{ m }}, in microns (open with geopandas).</td></tr>
+      {% endfor %}
+      <tr><th>region.zarr</th><td class="wrapcell">The square as SpatialData: image, transcripts and every set of outlines (open with napari-spatialdata).</td></tr>
+      <tr><th>region.json</th><td class="wrapcell">Where the square is, and how long each method took.</td></tr>
+    </tbody></table>
+  </div>
+
+  <h2>Run details</h2>
+  <details><summary>Segmentation settings</summary><pre>{{ settings_yaml }}</pre></details>
+  <details><summary>Software versions</summary>
+    <div class="wrap"><table><tbody>{% for k, v in versions.items() %}<tr><th>{{ k }}</th><td class="num">{{ v }}</td></tr>{% endfor %}</tbody></table></div>
+  </details>
+</main>
+</body>
+</html>

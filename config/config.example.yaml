@@ -1,0 +1,93 @@
+# prospatial configuration. Every key is optional except one of `samples` / `input`.
+# The values shown are the defaults unless marked otherwise. Relative paths are resolved against this file.
+
+run_id: xenium_run
+
+# --- what to process: exactly one of the two -------------------------------------------------------
+samples: samples.csv            # sample sheet: sample, path, [he_image], [he_alignment], [metadata ...]
+# input: /data/xenium_run       # one Xenium output folder, or a folder that is scanned for them
+# exclude: []                   # folder or sample names to skip when scanning `input`
+# metadata: metadata.csv        # optional extra table keyed by `sample`
+
+output_dir: results
+
+segmentation:
+  methods: ["10x"]              # any of: 10x (segmentation shipped with the run), cellpose, proseg, baysor
+  qv_threshold: 20              # transcripts below this Q-score are not assigned to cells (re-segmentation)
+  min_transcripts: 10           # cells below this are dropped at aggregation (re-segmentation)
+  cellpose:
+    channels: ["DAPI"]
+    diameter: 30
+    flow_threshold: 2.0
+    cellprob_threshold: -6.0
+    min_area: 400               # pixels squared (about 18 square microns)
+    gpu: auto                   # auto = use a GPU (NVIDIA or Apple Silicon) when present; true / false to force
+    pretrained_model: null      # null = default model of the installed cellpose version
+    patch_width_pixel: 6000
+    patch_overlap_pixel: 150
+  proseg:
+    prior_shapes_key: auto      # use the 10x segmentation as prior
+    command_line_suffix: ""
+    counts: polygons            # polygons = count like every other method (keeps control probes); proseg = proseg's own counts
+  baysor:
+    patch_width_microns: 1000
+    patch_overlap_microns: 20
+    prior_shapes_key: auto
+    config: null                # dict or path to a baysor toml
+
+qc:
+  min_counts: 10                # cells below fail
+  min_genes: 5
+  max_control_fraction: 0.05    # share of control counts per cell
+  min_area: null                # µm², optional hard limits
+  max_area: null
+  mad:
+    enabled: true               # per-sample outliers on the log scale: low counts, low genes, extreme area
+    nmads: 5.0
+  transcript_qv: true           # read Q-scores from transcripts.parquet (sampled)
+  warn:                         # sample-level limits; they raise warnings and remove nothing
+    min_median_counts: 50
+    min_median_genes: 20
+    max_control_probe_rate: 0.02
+    max_control_codeword_rate: 0.02
+    min_fraction_q20: 0.75
+    min_fraction_assigned: 0.5
+    min_fraction_cells_passing: 0.7
+
+analysis:
+  normalization: area           # area (counts per 1000 µm²) or total (library size)
+  target_sum: 1000
+  n_pcs: 30
+  n_neighbors: 15
+  resolutions: [0.2, 0.5, 1.0]
+  report_resolution: null       # default: the middle resolution
+  n_markers: 10
+  seed: 0
+
+# --- optional: cellpin embedding, denoising and label transfer (off by default) --------------------
+cellpin:
+  enabled: false
+  reference: null               # scRNA-seq reference (.h5ad), same tissue and species; required when enabled
+  counts_layer: counts          # layer with raw integer counts; null if .X holds them
+  gene_symbols: null            # reference var column to use as gene names (e.g. feature_name)
+  batch_key: null               # reference obs column: study / donor / sample
+  label_key: null               # reference obs column to transfer; null = no label transfer
+  n_hvg: 2000                   # reference genes kept in addition to the panel
+  max_reference_cells: null     # subsample very large references
+  batch_size: null              # default: 512 above 30k reference cells, else 256
+  pretrain_epochs: 50
+  train_epochs: 60
+  impute: true                  # false = embedding and labels only (much faster)
+  return_var: false
+  conf_threshold: 0.5           # labels below this certainty become "Unknown"
+  accelerator: auto             # auto = NVIDIA GPU when present, else CPU; or cpu / cuda / mps
+  seed: 0
+  model_config_overrides: {}    # cellpin model hyperparameters; keep the defaults for a first run
+
+he:
+  thumbnail_max_px: 2000
+  overlay_max_cells: 50000
+
+outputs:
+  spatialdata: false            # also write a SpatialData zarr per sample (several GB each)
+  explorer: false               # Xenium Explorer bundle for re-segmented samples

@@ -1,0 +1,115 @@
+"""End-to-end runs of the workflow on synthetic data."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+
+import anndata as ad
+import pandas as pd
+import pytest
+import yaml
+from conftest import make_reference
+
+from prospatial import io
+
+pytestmark = pytest.mark.slow
+
+
+def prospatial(*args, check=True):
+    result = subprocess.run(
+        [sys.executable, "-m", "prospatial.cli", *map(str, args)], capture_output=True, text=True
+    )
+    if check and result.returncode != 0:
+        raise AssertionError(
+            f"prospatial {' '.join(map(str, args))} failed:\n{result.stdout[-3000:]}\n{result.stderr[-3000:]}"
+        )
+    return result
+
+
+def test_single_sample_without_config(bundle, tmp_path):
+    out = tmp_path / "out"
+    prospatial("run", "--input", bundle, "--output", out, "--cores", 2)
+    report = out / "report_10x.html"
+    assert report.exists()
+    html = report.read_text()
+    assert (
+        "S1" in html and "No H&amp;E image linked" in html and "cellpin" not in html.split("Run details")[0]
+    )
+    adata = ad.read_h5ad(out / "analysis" / "10x" / "clustered.h5ad")
+    assert adata.uns["prospatial"]["use_rep"] == "X_pca"
+    assert adata.obs["qc_pass"].all()
+    qc_table = ad.read_h5ad(out / "samples" / "S1" / "10x" / "cells_qc.h5ad")
+    assert qc_table.n_obs == 600 and not qc_table.obs["qc_pass"].all()  # failing cells are kept, flagged
+
+
+def test_multi_sample_with_metadata_and_he(project):
+    prospatial("validate", "-c", project["config"])
+    dry = prospatial("run", "-c", project["config"], "--cores", 2, "--dry-run")
+    assert "cellpin" not in dry.stdout
+    prospatial("run", "-c", project["config"], "--cores", 2)
+    out = project["tmp"] / "results"
+    adata = ad.read_h5ad(out / "analysis" / "10x" / "clustered.h5ad")
+    assert set(adata.obs["sample"]) == {"S1", "S2"}
+    assert set(adata.obs["condition"]) == {"control", "treated"}
+    assert adata.obs.groupby("sample", observed=True)["age"].first().to_dict() == {"S1": 61, "S2": 58}
+    assert {"leiden_0.3", "leiden_0.8"} <= set(adata.obs.columns)
+    markers = pd.read_csv(out / "analysis" / "10x" / "markers.csv")
+    assert set(markers["resolution"]) == {0.3, 0.8}
+    he1 = io.read_json(out / "samples" / "S1" / "he" / "he.json")
+    he2 = io.read_json(out / "samples" / "S2" / "he" / "he.json")
+    assert he1["registered"] and not he2["linked"]
+    html = (out / "report_10x.html").read_text()
+    assert "Sample comparison" in html and "Metadata" not in html.split("Clustering")[0]
+    assert "registered with" in html
+    # a second run has nothing to do
+    again = prospatial("run", "-c", project["config"], "--cores", 2)
+    assert "Nothing to be done" in again.stdout + again.stderr
+
+
+def test_until_qc_stops_early(project):
+    prospatial("run", "-c", project["config"], "--cores", 2, "--until", "qc")
+    out = project["tmp"] / "results"
+    assert (out / "samples" / "S1" / "10x" / "qc_metrics.json").exists()
+    assert not (out / "analysis").exists()
+
+
+@pytest.mark.cellpin
+@pytest.mark.skipif(importlib.util.find_spec("cellpin") is None, reason="cellpin extra not installed")
+def test_cellpin_with_reference(project):
+    reference = make_reference(project["tmp"] / "reference.h5ad")
+    raw = dict(project["raw"])
+    raw["cellpin"] = {
+        "enabled": True,
+        "reference": str(reference),
+        "counts_layer": "counts",
+        "label_key": "cell_type",
+        "batch_key": "donor",
+        "n_hvg": 50,
+        "pretrain_epochs": 20,
+        "train_epochs": 20,
+        "accelerator": "cpu",
+        "model_config_overrides": {"n_hidden": 64, "n_latent": 16, "encoder_layers": 2},
+    }
+    project["config"].write_text(yaml.safe_dump(raw))
+    prospatial("run", "-c", project["config"], "--cores", 2)
+    out = project["tmp"] / "results"
+    train = io.read_json(out / "cellpin" / "train.json")
+    assert train["n_panel_genes_in_reference"] == 60
+    sample = ad.read_h5ad(out / "samples" / "S1" / "10x" / "cellpin.h5ad")
+    assert sample.n_vars > 60  # panel plus imputed genes
+    assert sample.var["is_measured"].sum() == 60
+    assert {"counts", "imputed", "imputed_norm", "log1p_norm"} <= set(sample.layers)
+    assert sample.obsm["X_cellpin"].shape[1] == 16
+    assert "cellpin_annotation" in sample.obs
+    info = io.read_json(out / "samples" / "S1" / "10x" / "cellpin.json")
+    # A tiny model trained for seconds: this checks the plumbing, not model quality.
+    assert info["measured_vs_imputed_pearson"]["median"] > 0.1
+    assert (sample.obs["cellpin_annotation"] != "Unknown").mean() > 0.8
+    adata = ad.read_h5ad(out / "analysis" / "10x" / "clustered.h5ad")
+    assert adata.uns["prospatial"]["use_rep"] == "X_cellpin"
+    assert adata.n_vars == 60  # the merged analysis table keeps the measured panel only
+    assert "cellpin_annotation" in adata.obs
+    html = (out / "report_10x.html").read_text()
+    assert "<h2>cellpin</h2>" in html and "model estimates" in html
