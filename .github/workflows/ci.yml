@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       # CPU-only PyTorch keeps the install small; the cellpin test runs in its own job below.
-      - run: uv venv && uv pip install -e ".[dev]" --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+      - run: uv venv --allow-existing && uv pip install -e ".[dev]" --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
       - run: .venv/bin/pytest --cov=prospatial
 
   test-cellpin:
@@ -35,7 +35,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
-      - run: uv venv && uv pip install -e ".[dev,cellpin]" --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+      - run: uv venv --allow-existing && uv pip install -e ".[dev,cellpin]" --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
       - run: .venv/bin/pytest -m cellpin
 
   docs:
